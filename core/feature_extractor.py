@@ -1,0 +1,611 @@
+"""
+需求4 —— 行为特征提取器
+
+在 dialogue_act_classifier 完成行为分类后使用。
+从已分类的会话轮次中，按不同类型提取特征：
+
+  特征类别          数据源              提取目标
+  ───────────────  ──────────────────  ──────────────────────
+  重复模式          纯 REFINE（排除    用户反复提出的修改要求
+                    INITIATE+REFINE）
+  修正识别          仅 CORRECT 轮次     用户纠正/否定的内容
+  稳定选择          INITIATE+REFINE    用户发起时自带的格式/内容要求（首轮多标签轮次）
+  异常偏离          会话级统计信息      轮数/纠正数异常的会话
+
+  TASK_INPUT 和 PROVIDE_INFO 轮次不进入本模块（分别由流水线下游和 memory_extractor 处理）。
+
+输出: DraftProfile 列表，每个包含 ExtractedFeatures
+"""
+
+import json
+import logging
+import os
+from typing import List, Dict
+
+from .llm_client import LLMClient
+from models.dialogue import Session
+from models.profile import (
+    ExtractedFeatures,
+    FeatureItem,
+    AbnormalDeviation,
+    DraftProfile,
+)
+
+logger = logging.getLogger("FeatureExtractor")
+
+
+# ── 安全构造器 ───────────────────────────────────────────────
+
+def _safe_feature(item: dict) -> FeatureItem:
+    """防御性构造 FeatureItem，避免 LLM 返回意外字段时崩溃"""
+    return FeatureItem(
+        description=str(item.get("description", "") or ""),
+        evidence=str(item.get("evidence", "") or ""),
+    )
+
+
+def _safe_deviation(item: dict) -> AbnormalDeviation:
+    """防御性构造 AbnormalDeviation"""
+    return AbnormalDeviation(
+        condition=str(item.get("condition", "") or ""),
+        description=str(item.get("description", "") or ""),
+        evidence=str(item.get("evidence", "") or ""),
+    )
+
+
+# ── 各分类的 system prompt ───────────────────────────────────
+REPEAT_PATTERN_PROMPT = """
+你是一个用户习惯挖掘专家。请分析以下同一用户、同一 Profile 下的
+「REFINE（额外细化）」类对话记录，找出用户在不同会话中反复提出的、
+可执行的新增要求。
+
+【输入范围】
+
+- 输入记录均来自同一 user_id 和同一 profile_name。
+- 只分析后续轮次中的 REFINE 记录。
+- 若某条记录同时包含 INITIATE，则它属于“首轮稳定选择”候选，
+  不应在本任务中分析。
+
+【判定规则】
+
+1. 同一项具体要求必须出现在至少 2 个不同 session_id 中，才构成重复模式。
+2. 同一会话中多次表达相同要求，只计为 1 个会话证据。
+3. 重复不要求原句相同，但必须满足“目标相同 + 要求方向相同”。
+4. 不要仅因出现相同关键词就合并：
+   - “增加责任人字段”与“责任人列放最后”不是同一重复模式；
+   - 前者是字段完整性要求，后者是字段位置要求。
+5. 不要把多个不同要求概括为过于宽泛、不可执行的习惯。
+   例如，用户分别要求“责任人”“技术风险”“严重等级”，
+   不能概括为“用户每次都会指定重点方向”。
+6. 描述必须是可以写入当前 Profile 的具体规则，不得超出原始证据。
+7. 没有满足条件的模式时，返回空数组。
+
+【示例】
+
+输入:
+  [S001/T002] 用户修改要求: 每个行动项补充负责人
+  [S002/T003] 用户修改要求: 行动项里要写清楚责任人
+  [S003/T002] 用户修改要求: 再加一列负责人
+
+输出:
+  {
+    "repeat_patterns": [
+      {
+        "description": "会议纪要的行动项需要明确负责人",
+        "evidence": "S001「每个行动项补充负责人」；S002「行动项里要写清楚责任人」；S003「再加一列负责人」"
+      }
+    ]
+  }
+
+输入:
+  [S001/T002] 用户修改要求: 增加责任人字段
+  [S002/T003] 用户修改要求: 责任人列放最后
+  [S003/T002] 用户修改要求: 增加技术风险章节
+
+输出:
+  {"repeat_patterns": []}
+
+【输出要求】
+
+只返回 JSON，不要解释，不要 Markdown。
+
+格式:
+{
+  "repeat_patterns": [
+    {
+      "description": "可执行的重复偏好规则",
+      "evidence": "不同会话中的原始用户表述"
+    }
+  ]
+}
+"""
+
+
+CORRECTION_PROMPT = """
+你是一个用户行为分析专家。请分析以下同一用户、同一 Profile 下的
+「CORRECT（修正模型回答）」类对话记录，找出用户反复修正的模型行为、
+输出策略或执行规则。
+
+【输入范围】
+
+- 输入记录均来自同一 user_id 和同一 profile_name。
+- 输入中的 CORRECT 已经过前序分类筛选，代表用户修正模型回答，
+  不包括日期、审批人、请假类型、项目名等当前任务字段修正。
+- 不要重新把当前业务字段误判为纠正规则。
+
+【判定规则】
+
+1. 只分析用户对模型已生成内容、格式、风格、流程、信源或执行策略的修正。
+2. 同一种修正必须出现在至少 2 个不同 session_id 中，
+   才可提炼为固定规则候选。
+3. 同一会话内的重复表达只计为 1 个会话证据。
+4. 单次修正也应记录，但只能描述为“低置信度候选”，
+   不得表述成固定规则、黑名单或长期偏好。
+5. 只有用户明确反复拒绝某个信源、风格、流程或策略时，
+   才能形成对应的禁用规则或替代规则。
+6. 不要从一次“改用 IDC”推断用户永久偏好 IDC；
+   必须有跨会话重复证据。
+7. 规则只适用于当前 profile_name，不得自动推广到其他场景。
+8. 没有 CORRECT 记录时，返回空数组。
+
+【示例】
+
+输入:
+  [S001/T003] 用户纠正: 你又用了 Gartner，别用它
+  [S002/T002] 用户纠正: 不要用 Gartner，内部资料优先
+
+输出:
+  {
+    "corrections": [
+      {
+        "description": "当前场景中避免使用 Gartner 作为信息来源，优先使用内部资料",
+        "evidence": "S001「你又用了 Gartner，别用它」；S002「不要用 Gartner，内部资料优先」"
+      }
+    ]
+  }
+
+输入:
+  [S001/T002] 用户纠正: 上一版太正式了，改成日常工作沟通风格
+
+输出:
+  {
+    "corrections": [
+      {
+        "description": "低置信度候选：当前场景可能偏好日常工作沟通风格",
+        "evidence": "S001「上一版太正式了，改成日常工作沟通风格」"
+      }
+    ]
+  }
+
+【输出要求】
+
+只返回 JSON，不要解释，不要 Markdown。
+
+格式:
+{
+  "corrections": [
+    {
+      "description": "修正规则或低置信度候选",
+      "evidence": "不同会话中的原始用户表述"
+    }
+  ]
+}
+"""
+
+
+STABLE_SELECTION_PROMPT = """
+你是一个用户偏好分析专家。请分析同一用户、同一 Profile 下的首轮请求，
+找出用户在发起任务时就主动带入、且跨会话重复出现的稳定偏好。
+
+【输入范围】
+
+- 只分析同时包含 INITIATE 和 REFINE 的首轮记录。
+- 不分析仅包含 INITIATE 的记录。
+- 首轮中出现的会议内容、邮件原文、周报素材、项目数据等属于 TASK_INPUT，
+  不是稳定偏好。
+
+【判定规则】
+
+1. 只关注用户在第一次发起任务时主动提出的格式、重点、风格、篇幅、
+   字段、流程、交付方式或信源要求。
+2. 同一项具体要求必须出现在至少 2 个不同 session_id 中，
+   才可认定为稳定选择。
+3. 同一会话中的多个要求不能互相构成重复证据。
+4. 语义相似可以合并，但必须满足“目标相同 + 要求方向相同”。
+5. 不要因为用户在每次任务中都提出不同要求，就概括为模糊偏好。
+   例如，责任人、技术风险、严重等级分别只出现一次时，
+   不构成“用户喜欢指定重点方向”的稳定偏好。
+6. 描述必须是可写入当前 Profile 的具体默认规则，
+   不得输出抽象且不可执行的概括。
+7. 没有满足条件的模式时，返回空数组。
+
+【示例】
+
+输入:
+  [S006/T001] (INITIATE+REFINE) 用户: 整理需求评审会纪要，行动项必须写负责人
+  [S007/T001] (INITIATE+REFINE) 用户: 设计评审纪要里每项行动都要明确责任人
+  [S008/T001] (INITIATE+REFINE) 用户: 代码评审会纪要，行动项补充负责人
+
+输出:
+  {
+    "stable_selections": [
+      {
+        "description": "用户发起评审纪要任务时，默认要求行动项明确负责人",
+        "evidence": "S006「行动项必须写负责人」；S007「每项行动都要明确责任人」；S008「行动项补充负责人」"
+      }
+    ]
+  }
+
+输入:
+  [S006/T001] (INITIATE+REFINE) 用户: 需求评审会纪要，重点突出遗留问题责任人
+  [S007/T001] (INITIATE+REFINE) 用户: 设计评审会纪要，补充技术风险 mitigation
+  [S008/T001] (INITIATE+REFINE) 用户: 代码评审会纪要，加每个问题的严重等级标签
+
+输出:
+  {"stable_selections": []}
+
+【输出要求】
+
+只返回 JSON，不要解释，不要 Markdown。
+
+格式:
+{
+  "stable_selections": [
+    {
+      "description": "可执行的稳定偏好规则",
+      "evidence": "不同会话中的原始用户表述"
+    }
+  ]
+}
+"""
+
+
+
+# ── 统计与异常检测 ───────────────────────────────────────────
+
+def _iqr_upper_bound(values: List[float]) -> float:
+    """计算 IQR 上界 (Q3 + 1.5*IQR)，用于异常检测"""
+    if len(values) < 2:
+        return float("inf")  # 样本不足时不做限制
+    sorted_vals = sorted(values)
+    n = len(sorted_vals)
+    q1 = sorted_vals[n // 4]
+    q3 = sorted_vals[3 * n // 4]
+    iqr = q3 - q1
+    return q3 + 1.5 * iqr
+
+
+def _compute_session_stats(sessions: List[Session]) -> dict:
+    """
+    计算会话级别统计信息，用 IQR 方法检测异常。
+    返回:
+    {
+      "total_sessions": N,
+      "session_stats": [...],
+      "baseline": {"turn_iqr_upper", "correction_iqr_upper", "total_sessions"}
+    }
+    """
+    stats = []
+    for s in sessions:
+        correction_count = sum(
+            1 for t in s.turns if "CORRECT" in t.dialogue_acts
+        )
+        summary_parts = []
+        for t in s.turns[:2]:
+            summary_parts.append(t.user_message[:120])
+        summary = " | ".join(summary_parts)
+
+        stats.append({
+            "session_id": s.session_id,
+            "total_turns": len(s.turns),
+            "correction_count": correction_count,
+            "summary": summary,
+        })
+
+    turn_values = [st["total_turns"] for st in stats]
+    corr_values = [st["correction_count"] for st in stats]
+
+    baseline = {
+        "turn_iqr_upper": _iqr_upper_bound(turn_values),
+        "correction_iqr_upper": _iqr_upper_bound(corr_values),
+        "total_sessions": len(sessions),
+    }
+
+    return {
+        "total_sessions": len(sessions),
+        "session_stats": stats,
+        "baseline": baseline,
+    }
+
+
+# ── 四类特征提取 ─────────────────────────────────────────────
+
+def extract_repeat_patterns(sessions: List[Session], llm: LLMClient) -> List[FeatureItem]:
+    """
+    从纯 REFINE 轮次提取重复模式。
+    排除 INITIATE+REFINE 多标签轮次（首轮自带要求的归 stable_selections）。
+    """
+    refine_texts = []
+    for s in sessions:
+        # 只取纯 REFINE（不含 INITIATE），排除首轮就带要求的轮次
+        refine_turns = [
+            t for t in s.turns
+            if "REFINE" in t.dialogue_acts and "INITIATE" not in t.dialogue_acts
+        ]
+        for t in refine_turns:
+            refine_texts.append(
+                f"[{s.session_id}/{t.turn_id}] 用户修改要求: {t.user_message}"
+            )
+
+    if not refine_texts:
+        return []
+
+    user_prompt = (
+        f"共 {len(refine_texts)} 条纯 REFINE 记录，请分析重复模式：\n\n"
+        + "\n".join(refine_texts)
+    )
+
+    model = llm.get_pipeline_model("feature_extractor")
+    try:
+        raw = llm.chat_json(REPEAT_PATTERN_PROMPT, user_prompt, model=model, temperature=0.2)
+        return [_safe_feature(item) for item in raw.get("repeat_patterns", [])]
+    except Exception as e:
+        logger.warning(f"重复模式提取失败: {e}")
+        return []
+
+
+def extract_corrections(sessions: List[Session], llm: LLMClient) -> List[FeatureItem]:
+    """从 CORRECT 轮次提取纠正规则"""
+    correct_texts = []
+    for s in sessions:
+        correct_turns = [t for t in s.turns if "CORRECT" in t.dialogue_acts]
+        for t in correct_turns:
+            correct_texts.append(
+                f"[{s.session_id}/{t.turn_id}] 用户纠正: {t.user_message}"
+            )
+
+    if not correct_texts:
+        return []
+
+    user_prompt = (
+        f"共 {len(correct_texts)} 条 CORRECT 记录，请分析纠正规则：\n\n"
+        + "\n".join(correct_texts)
+    )
+
+    model = llm.get_pipeline_model("feature_extractor")
+    try:
+        raw = llm.chat_json(CORRECTION_PROMPT, user_prompt, model=model, temperature=0.2)
+        return [_safe_feature(item) for item in raw.get("corrections", [])]
+    except Exception as e:
+        logger.warning(f"修正提取失败: {e}")
+        return []
+
+
+def extract_stable_selections(sessions: List[Session], llm: LLMClient) -> List[FeatureItem]:
+    """
+    从 INITIATE+REFINE 组提取稳定偏好。
+
+    用户首轮请求中自带格式/内容要求的轮次会被分类为 INITIATE+REFINE（多标签）。
+    过滤条件要求同时包含 INITIATE 和 REFINE。
+    纯 INITIATE 只表示发起任务，纯 REFINE 的后续轮次（如"再加一列"）不进入本类。
+    """
+    stable_texts = []
+    for s in sessions:
+        stable_turns = [
+            t for t in s.turns
+            if "INITIATE" in t.dialogue_acts and "REFINE" in t.dialogue_acts
+        ]
+        for t in stable_turns:
+            stable_texts.append(
+                f"[{s.session_id}/{t.turn_id}] ({'+'.join(t.dialogue_acts)}) 用户: {t.user_message}"
+            )
+
+    if not stable_texts:
+        return []
+
+    user_prompt = (
+        f"共 {len(stable_texts)} 条 INITIATE+REFINE 记录（用户发起任务时自带要求），请分析稳定偏好：\n\n"
+        + "\n".join(stable_texts)
+    )
+
+    model = llm.get_pipeline_model("feature_extractor")
+    try:
+        raw = llm.chat_json(STABLE_SELECTION_PROMPT, user_prompt, model=model, temperature=0.2)
+        return [_safe_feature(item) for item in raw.get("stable_selections", [])]
+    except Exception as e:
+        logger.warning(f"稳定偏好提取失败: {e}")
+        return []
+
+
+def extract_abnormal_deviations(sessions: List[Session], llm: LLMClient = None) -> List[AbnormalDeviation]:
+    """基于 IQR 统计阈值检测异常会话，不依赖 LLM"""
+    stats = _compute_session_stats(sessions)
+
+    if stats["total_sessions"] < 2:
+        logger.info(f"会话数不足 ({stats['total_sessions']})，跳过异常偏离分析")
+        return []
+
+    baseline = stats["baseline"]
+    deviations = []
+
+    for s in stats["session_stats"]:
+        is_abnormal = False
+        reasons = []
+
+        if s["total_turns"] > baseline["turn_iqr_upper"]:
+            is_abnormal = True
+            reasons.append(f"轮数{s['total_turns']}超出正常上限({baseline['turn_iqr_upper']:.1f})")
+
+        if s["correction_count"] > baseline["correction_iqr_upper"]:
+            is_abnormal = True
+            reasons.append(f"CORRECT次数{s['correction_count']}超出正常上限({baseline['correction_iqr_upper']:.1f})")
+
+        if is_abnormal:
+            deviations.append(AbnormalDeviation(
+                condition="触发条件待用户确认",
+                description=f"会话 {s['session_id']} 异常: {'; '.join(reasons)}",
+                evidence=s["summary"],
+            ))
+
+    if deviations:
+        logger.info(f"检测到 {len(deviations)} 个异常会话")
+    return deviations
+
+
+# ── 跨类别去重 ────────────────────────────────────────────────
+
+def _jaccard_similar(a: str, b: str) -> float:
+    """中文字符级别的 Jaccard 相似度。"""
+    set_a, set_b = set(a), set(b)
+    if not set_a or not set_b:
+        return 0.0
+    return len(set_a & set_b) / len(set_a | set_b)
+
+
+def _dedup_features(features: ExtractedFeatures) -> ExtractedFeatures:
+    """
+    跨类别去重（repeat vs stable vs corrections）。
+
+    优先级（保留更高优先级的）：corrections > repeat > stable。
+    异常偏离(abnormal)与其他三类描述的内容性质不同，不参与去重。
+    """
+    # 按优先级排列的类别列表：(优先级数字越小越优先)
+    categories = [
+        ("corrections", features.corrections),
+        ("repeat_patterns", features.repeat_patterns),
+        ("stable_selections", features.stable_selections),
+    ]
+
+    seen_descriptions: List[str] = []  # 已保留的 description 列表
+    kept = {"corrections": [], "repeat_patterns": [], "stable_selections": []}
+
+    for cat_name, items in categories:
+        for item in items:
+            is_dup = any(
+                _jaccard_similar(item.description, seen) > 0.7
+                for seen in seen_descriptions
+            )
+            if not is_dup:
+                seen_descriptions.append(item.description)
+                kept[cat_name].append(item)
+
+    before = (
+        len(features.repeat_patterns)
+        + len(features.corrections)
+        + len(features.stable_selections)
+    )
+    after = sum(len(v) for v in kept.values())
+    if after < before:
+        logger.info(f"跨类别去重: {before} → {after}（移除 {before - after} 条重复）")
+
+    return ExtractedFeatures(
+        repeat_patterns=kept["repeat_patterns"],
+        corrections=kept["corrections"],
+        stable_selections=kept["stable_selections"],
+        abnormal_deviations=features.abnormal_deviations,
+    )
+
+
+# ── 入口 ──────────────────────────────────────────────────────
+
+def extract_features(
+    profile: str,
+    profile_name: str,
+    sessions: List[Session],
+    llm: LLMClient = None,
+) -> ExtractedFeatures:
+    """从已分类的会话中提取四类行为特征（按类型分组分别提取）"""
+    if llm is None:
+        llm = LLMClient.get_instance()
+
+    logger.info(
+        f"开始提取 Profile [{profile_name}] 的行为特征，"
+        f"{len(sessions)} 个会话..."
+    )
+
+    repeat_patterns = extract_repeat_patterns(sessions, llm)
+    corrections = extract_corrections(sessions, llm)
+    stable_selections = extract_stable_selections(sessions, llm)
+    abnormal_deviations = extract_abnormal_deviations(sessions, llm)
+
+    raw = ExtractedFeatures(
+        repeat_patterns=repeat_patterns,
+        corrections=corrections,
+        stable_selections=stable_selections,
+        abnormal_deviations=abnormal_deviations,
+    )
+    # 思路一：Jaccard 跨类别去重（corrections > repeat > stable）
+    deduped = _dedup_features(raw)
+
+    logger.info(
+        f"Profile [{profile_name}] 提取结果: "
+        f"重复={len(deduped.repeat_patterns)}, 纠正={len(deduped.corrections)}, "
+        f"稳定={len(deduped.stable_selections)}, 异常={len(deduped.abnormal_deviations)}"
+    )
+
+    return deduped
+
+
+def run_feature_extractor(
+    user_id: str,
+    profile_groups: Dict[str, List[Session]],
+    llm: LLMClient = None,
+) -> List[DraftProfile]:
+    """特征提取阶段入口"""
+    if llm is None:
+        llm = LLMClient.get_instance()
+
+    logger.info(f"========== 开始提取用户 [{user_id}] 的行为特征 ==========")
+    profiles = {s["id"]: s["name"] for s in llm.get_profiles()}
+
+    draft_profiles = []
+    for profile, sessions in profile_groups.items():
+        profile_name = profiles.get(profile, profile)
+        features = extract_features(profile, profile_name, sessions, llm)
+
+        draft = DraftProfile(
+            profile=profile,
+            profile_name=profile_name,
+            raw_features=features,
+            mapped_dimensions=None,
+        )
+        draft_profiles.append(draft)
+
+    # 保存中间结果（按 profile 分文件，避免多 profile 时互相覆盖）
+    storage = llm.get_storage_config()
+    data_dir = storage.get("data_dir", "./data_cache")
+    os.makedirs(data_dir, exist_ok=True)
+
+    for dp in draft_profiles:
+        export_data = {
+            "user_id": user_id,
+            "profile": dp.profile,
+            "profile_name": dp.profile_name,
+            "extracted_features": {
+                "repeat_patterns": [
+                    {"description": f.description, "evidence": f.evidence}
+                    for f in dp.raw_features.repeat_patterns
+                ],
+                "corrections": [
+                    {"description": f.description, "evidence": f.evidence}
+                    for f in dp.raw_features.corrections
+                ],
+                "stable_selections": [
+                    {"description": f.description, "evidence": f.evidence}
+                    for f in dp.raw_features.stable_selections
+                ],
+                "abnormal_deviations": [
+                    {"condition": f.condition, "description": f.description,
+                     "evidence": f.evidence}
+                    for f in dp.raw_features.abnormal_deviations
+                ],
+            },
+        }
+
+        file_path = os.path.join(data_dir, f"extracted_features_{user_id}_{dp.profile}.json")
+        with open(file_path, "w", encoding="utf-8") as f:
+            json.dump(export_data, f, ensure_ascii=False, indent=2)
+        logger.info(f"Profile [{dp.profile}] 特征已保存至: {file_path}")
+
+    logger.info(f"用户 [{user_id}] 的特征提取完成，共 {len(draft_profiles)} 个 Profile")
+    return draft_profiles

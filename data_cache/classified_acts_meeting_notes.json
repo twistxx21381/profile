@@ -1,0 +1,1640 @@
+{
+  "user_id": "default",
+  "profile": "meeting_notes",
+  "classified_acts": {
+    "S001": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "user_message": "帮我整理一下今天下午的项目评审会纪要，每个行动项要标注负责人、风险评估和截止时间。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "PROVIDE_INFO"
+          ],
+          "user_message": "我是产品部的张伟，主要负责用户增长项目。",
+          "assistant_context": "助手已开始整理纪要，请求用户提供更多信息。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理项目评审会纪要，标注负责人、风险评估和截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手开始整理纪要，请求用户提供更多信息。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "好的，继续。",
+          "assistant_context": "助手回复：正在整理，已记录初步内容。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理项目评审会纪要，标注负责人、风险评估和截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手开始整理纪要，请求用户提供更多信息。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手开始整理纪要，请求用户提供更多信息。"
+            },
+            {
+              "role": "user",
+              "summary": "用户自我介绍：我是产品部张伟，负责用户增长项目。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "你漏掉了第三个行动项的负责人，应该是我。另外，再加一列优先级。",
+          "assistant_context": "助手提供了前两个行动项的草稿，第三个行动项负责人字段为空。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手开始整理纪要，请求用户提供更多信息。"
+            },
+            {
+              "role": "user",
+              "summary": "用户自我介绍：我是产品部张伟，负责用户增长项目。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手回复正在整理并已记录初步内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户回应'好的，继续'，表示认可。"
+            }
+          ]
+        }
+      ]
+    },
+    "S002": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "TASK_INPUT",
+            "REFINE"
+          ],
+          "user_message": "请帮忙生成上周五的研发例会纪要，必须写清楚每个行动项的负责人、风险等级和截止日期。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以，请继续。",
+          "assistant_context": "助手开始生成纪要，询问具体会议内容。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求生成研发例会纪要，要求负责人、风险、截止日期。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手开始生成纪要，询问具体会议内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户同意助手请求，请其继续生成。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "会议讨论了三个议题：API升级、前端重构和数据清洗。",
+          "assistant_context": "助手已在等待输入。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手开始生成纪要，询问具体会议内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户同意助手请求，请其继续生成。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手等待用户输入，未主动回应。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供三个议题：API升级、前端重构、数据清洗。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "再加一列优先级，按P0/P1标注。",
+          "assistant_context": "助手已生成初步纪要，包含负责人、风险、截止日期。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手等待用户输入，未主动回应。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供三个议题：API升级、前端重构、数据清洗。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成初步纪要，包含负责人、风险、截止日期。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求增加优先级列，按P0/P1标注。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "上一轮你写的API升级负责人是李明，其实是我张伟负责。",
+          "assistant_context": "助手在上一轮回复中列出：API升级负责人李明，风险中，截止下周。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手生成初步纪要，包含负责人、风险、截止日期。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求增加优先级列，按P0/P1标注。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手列出API升级负责人李明，风险中，截止下周。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出负责人应为张伟，并非李明。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T006",
+          "dialogue_acts": [
+            "PROVIDE_INFO",
+            "REFINE"
+          ],
+          "user_message": "我的邮箱是zhangwei@company.com，以后纪要直接发我。",
+          "assistant_context": "助手更正了负责人为张伟。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手列出API升级负责人李明，风险中，截止下周。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出负责人应为张伟，纠正错误。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手接受更正，将负责人改为张伟。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供邮箱，要求以后纪要直接发送。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T007",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "标题加粗，列表用数字序号。",
+          "assistant_context": "助手回复已确认邮箱，继续编辑。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手接受更正，将负责人改为张伟。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供邮箱，要求以后直接发送。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手确认邮箱，继续进行编辑。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求标题加粗，列表用数字序号。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T008",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "可以，整体语气再正式一点。",
+          "assistant_context": "助手已调整格式，回复当前版本。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手确认邮箱，继续进行编辑。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求标题加粗，列表用数字序号。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手调整格式，回复当前版本。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求整体语气更正式。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T009",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以，发送。",
+          "assistant_context": "助手已应用正式语气，等待确认。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手调整格式，回复当前版本。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求整体语气更正式。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手应用正式语气，等待确认。"
+            },
+            {
+              "role": "user",
+              "summary": "用户确认无误，要求助手发送。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T010",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "你刚刚把截止时间写错了，应该是下周五。另外再加一行备注。",
+          "assistant_context": "助手回复中前两个行动项截止时间为本周五。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手应用正式语气，等待确认。"
+            },
+            {
+              "role": "user",
+              "summary": "用户确认无误，要求助手发送。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手回复中前两个行动项截止时间为本周五。"
+            },
+            {
+              "role": "user",
+              "summary": "用户纠正截止时间为下周五，并加一行备注。"
+            }
+          ]
+        }
+      ]
+    },
+    "S003": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "user_message": "帮我整理一下今天项目评审会的纪要，要求列出每个问题的责任人、风险等级和预计整改截止时间。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "会议内容大致是这样：第一个问题是服务器内存不足，由李明负责，风险高，截止下周五；第二个问题是接口文档缺失，由王芳负责，风险中，截止下月底。",
+          "assistant_context": "助手已开始生成纪要草稿，但尚未输出具体内容。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求整理项目评审会纪要，列出责任人、风险等级和截止时间。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "PROVIDE_INFO"
+          ],
+          "user_message": "我叫张伟，是研发部测试组的，后续这类会议纪要的整理都找我。",
+          "assistant_context": "助手已生成包含两个问题、责任人、风险、截止时间的纪要草稿。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求整理项目评审会纪要，列出责任人、风险等级和截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手回应已开始生成纪要草稿，但未输出具体内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供了会议原始记录，包含两个问题及责任人、风险、截止时间。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "我看你刚才的纪要漏掉了接口文档的责任人王芳，而且需要再加一列优先级，高优先级的标注红色。",
+          "assistant_context": "助手提供的纪要草稿中接口文档的责任人列显示为空，且未包含优先级列。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手回应已开始生成纪要草稿，但未输出具体内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供了会议原始记录，包含两个问题及责任人、风险、截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已生成包含两个问题的纪要草稿。"
+            },
+            {
+              "role": "user",
+              "summary": "用户自我介绍并说明后续由他负责整理纪要。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以，发给我吧。",
+          "assistant_context": "助手已修正责任人列并添加优先级列，高优先级已标红。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手已生成包含两个问题的纪要草稿。"
+            },
+            {
+              "role": "user",
+              "summary": "用户自我介绍并说明后续由他负责整理纪要。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手提供的纪要草稿中接口文档的责任人列为空，且缺少优先级列。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出遗漏了责任人王芳，并要求增加优先级列，高优先级标红。"
+            }
+          ]
+        }
+      ]
+    },
+    "S004": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "user_message": "帮我整理本周项目例会纪要，要求按责任部门列出行动项，并标注风险等级和计划完成日期。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "首先，前台页面加载慢，责任人陈磊（开发部），风险高，完成时间6月15日；第二，数据库备份脚本失败，责任人赵阳（运维部），风险中，完成时间6月20日。",
+          "assistant_context": "助手已生成包含两个行动项的初步纪要，按部门分组，但格式较乱。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理项目例会纪要，要求按责任部门列行动项并标注风险等级和完成日期。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "TASK_INPUT",
+            "PROVIDE_INFO",
+            "REFINE"
+          ],
+          "user_message": "我是行政部的刘敏，以后所有例会纪要都交给我归档，帮我加上我的名字。",
+          "assistant_context": "助手已调整格式，但未包含归档人信息。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理项目例会纪要，要求按责任部门列行动项并标注风险等级和完成日期。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成初步纪要，按部门分组，格式较乱。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供两个行动项的具体信息：页面加载慢和数据库备份脚本失败。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "之前那份我看了，赵阳那项缺了负责人，还有整个纪要里加一列优先级，用P0/P1/P2表示。",
+          "assistant_context": "助手提供的纪要中，数据库备份脚本负责人列为空，且无优先级列。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手调整格式，但未包含归档人信息。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求添加自己（刘敏）作为归档人，并指明部门。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手提供的纪要中缺少负责人和优先级列。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出赵阳项缺负责人，并要求添加优先级列（P0/P1/P2）。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "可以，整体语气再正式一点，用词要书面化。",
+          "assistant_context": "助手已补全负责人并添加优先级列，但语气偏口语化。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手补全负责人并添加优先级列，但语气口语化。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求将整体语气调整为正式书面化。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手调整为正式书面语气，但未确认最终版本。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指示助手继续处理，未提新要求。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T006",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "继续。",
+          "assistant_context": "助手已调整为正式书面语气，但尚未确认最终版本。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手完成前两个行动项的正式版，等待新指令。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求补充新行动项：测试环境搭建，责任人为张涛。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手添加新行动项，但缺少部门信息和优先级。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求为张涛项加优先级，所有责任人后加部门。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T007",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "再补充一个行动项：测试环境搭建，责任人张涛（测试部），风险低，完成时间7月1日。",
+          "assistant_context": "助手已完成前两个行动项的正式版，等待新指令。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手更新所有行动项，包含责任部门和优先级。"
+            },
+            {
+              "role": "user",
+              "summary": "用户决定不再修改，要求直接发送目前版本。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T008",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "张涛那项也加上优先级，另外所有行动项的责任人后面加上所属部门。",
+          "assistant_context": "助手已添加新行动项，但未包含部门信息和优先级。",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T009",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "不用了，就这样发吧。",
+          "assistant_context": "助手已按要求更新所有行动项，包含责任部门、优先级。",
+          "previous_turns_summary": []
+        }
+      ]
+    },
+    "S005": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "TASK_INPUT",
+            "REFINE"
+          ],
+          "user_message": "帮我整理刚才的项目例会纪要，列出讨论要点和行动项。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "每个行动项后面加上截至日期和负责人。",
+          "assistant_context": "已生成初步纪要，包含讨论要点和行动项列表。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理例会纪要，列出讨论要点和行动项。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已生成初步纪要，包含讨论要点和行动项列表。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "CORRECT"
+          ],
+          "user_message": "负责人只写了部门名，不够具体，改为写人名。",
+          "assistant_context": "行动项已标注部门和截至日期。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求每个行动项加上截至日期和负责人。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已标注部门和截至日期。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出负责人只写了部门名，改为写人名。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已改为具体人名负责人和截至日期。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "好，每个行动项再加一个优先级（高/中/低）。",
+          "assistant_context": "行动项已改为具体人名负责人和截至日期。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求每个行动项加上截至日期和负责人。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已标注部门和截至日期。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出负责人只写了部门名，改为写人名。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已改为具体人名负责人和截至日期。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "上一版漏掉了一个行动项：张三的UI评审必须加上，负责人是张三本人，截止本周五。",
+          "assistant_context": "已添加优先级列，行动项列表更新。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户指出负责人只写了部门名，改为写人名。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已改为具体人名负责人和截至日期。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求每个行动项加优先级（高/中/低）。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已添加优先级列，行动项列表更新。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T006",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "把李四负责的数据库迁移任务优先级从低改为高。",
+          "assistant_context": "已补充UI评审行动项，负责人张三，截止本周五，优先级高。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求每个行动项加优先级（高/中/低）。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已添加优先级列，行动项列表更新。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出漏掉张三的UI评审行动项，要求加上，负责人张三，截止本周五。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已补充UI评审行动项，负责人张三，截止本周五，优先级高。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T007",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "每项任务后面再增加一个备注栏，比如是否依赖第三方。",
+          "assistant_context": "已调整李四的数据库迁移任务优先级为高。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户指出漏掉张三的UI评审行动项，要求加上，负责人张三，截止本周五。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已补充UI评审行动项，负责人张三，截止本周五，优先级高。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求将李四的数据库迁移任务优先级从低改为高。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已调整李四的数据库迁移任务优先级为高。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T008",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "刚才加的备注栏里，王五的接口联调任务备注为“等待服务器部署完成”。",
+          "assistant_context": "已添加备注栏。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求将李四的数据库迁移任务优先级从低改为高。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已调整李四的数据库迁移任务优先级为高。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求每项任务增加备注栏，例如是否依赖第三方。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已添加备注栏。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T009",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以了，发给所有人。",
+          "assistant_context": "已添加王五任务的备注信息。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求每项任务增加备注栏，例如是否依赖第三方。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已添加备注栏。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求为王五的接口联调任务备注“等待服务器部署完成”。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已添加王五任务的备注信息。"
+            }
+          ]
+        }
+      ]
+    },
+    "S006": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "TASK_INPUT",
+            "PROVIDE_INFO",
+            "REFINE"
+          ],
+          "user_message": "整理一下今天的评审会纪要，要点需包含责任人、风险点和截止时间。我是赵六，产品部。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "继续。",
+          "assistant_context": "已生成评审纪要草稿，包含责任人、风险点和截止时间。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求整理评审会纪要含责任人、风险点、截止时间，自称赵六/产品部。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成审议纪要草稿含责任人风险点和截止时间。"
+            },
+            {
+              "role": "user",
+              "summary": "用户回复'继续'催促助手推进。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "可以，整体语气再正式一点。",
+          "assistant_context": "已完成第一版纪要。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手告知已完成第一版纪要。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可初版，要求整体语气再正式一点。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已调整语气为正式风格。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求将风险点'服务器兼容性'紧急程度改为高，责任人加上孙七。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "把风险点中“服务器兼容性”的紧急程度改为“高”，责任人加上孙七。",
+          "assistant_context": "已调整语气为正式风格。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手告知已完成第一版纪要。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可初版，要求整体语气再正式一点。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手回应已调整语气为正式风格。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求将风险点'服务器兼容性'紧急程度改为高，责任人加上孙七。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "好了，不用再改了。",
+          "assistant_context": "已更新风险点信息。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手回应已调整语气为正式风格。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求将风险点'服务器兼容性'紧急程度改为高，责任人加上孙七。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手回应已更新风险点信息。"
+            },
+            {
+              "role": "user",
+              "summary": "用户说'好了，不用再改了'确认不再修改。"
+            }
+          ]
+        }
+      ]
+    },
+    "S007": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "user_message": "帮我整理一下今天项目评审会的纪要，重点列出行动项和责任人，另外对高风险项加个标记。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "讨论的几个要点：优化登录流程、接口性能测试、部署方案评审。每个行动项都要加上截止时间。",
+          "assistant_context": "助手已生成初步纪要，包含三个行动项：优化登录流程、接口性能测试、部署方案评审，并标记了高风险项，但未列截止时间。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理项目评审会纪要，重点列行动项和责任人，并标记高风险项。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "CORRECT"
+          ],
+          "user_message": "可以，整体语气再正式一点，像给领导汇报的版本。",
+          "assistant_context": "助手更新了纪要，添加了截止时间列，但语气偏日常。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理项目评审会纪要，重点列行动项和责任人，并标记高风险项。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成初步纪要，列出三个行动项并标记高风险项，但未列截止时间。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出讨论要点为三个行动项，并要求每个行动项加上截止时间。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "你少列了一个行动项的负责人，测试那块是李伟负责的，还有帮我加一列优先级。",
+          "assistant_context": "助手改进了语气，但行动项负责人信息不完整，且未包含优先级。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手生成初步纪要，列出三个行动项并标记高风险项，但未列截止时间。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出讨论要点为三个行动项，并要求每个行动项加上截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手更新纪要添加截止时间列，但语气偏日常。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可后要求语气再正式一点，像给领导汇报的版本。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "PROVIDE_INFO",
+            "REFINE"
+          ],
+          "user_message": "对了，我叫张琳，质量管理部的，后续这种评审纪要可以默认发我一份。",
+          "assistant_context": "助手补充了负责人信息和优先级列，行动项更新为：优化登录流程-无负责人、接口性能测试-李伟、部署方案评审-无负责人。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手更新纪要添加截止时间列，但语气偏日常。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可后要求语气再正式一点，像给领导汇报的版本。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手改进语气，但行动项负责人不完整且未包含优先级。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出缺少测试行动项的负责人（李伟），并要求加一列优先级。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T006",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以，继续。",
+          "assistant_context": "助手已记录用户姓名和部门，并将张琳加入默认抄送列表。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手改进语气，但行动项负责人不完整且未包含优先级。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出缺少测试行动项的负责人（李伟），并要求加一列优先级。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手补充负责人信息和优先级列，三个行动项中接口测试有负责人。"
+            },
+            {
+              "role": "user",
+              "summary": "用户告知自己叫张琳（质量管理部），要求后续纪要默认发一份。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T007",
+          "dialogue_acts": [
+            "CORRECT"
+          ],
+          "user_message": "不对，登录流程那个行动项的风险标记错了，应该是中风险不是高。",
+          "assistant_context": "助手继续生成纪要，当前列出的风险标记：优化登录流程-高风险、接口性能测试-低风险、部署方案评审-中风险。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手补充负责人信息和优先级列，三个行动项中接口测试有负责人。"
+            },
+            {
+              "role": "user",
+              "summary": "用户告知自己叫张琳（质量管理部），要求后续纪要默认发一份。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手记录姓名部门，将张琳加入默认抄送列表。"
+            },
+            {
+              "role": "user",
+              "summary": "用户表示可以，让助手继续。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T008",
+          "dialogue_acts": [
+            "REFINE"
+          ],
+          "user_message": "再加一列验收人吧，每个行动项都指定一个验收人。",
+          "assistant_context": "助手修正了登录流程的风险为中级，其他不变。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手记录姓名部门，将张琳加入默认抄送列表。"
+            },
+            {
+              "role": "user",
+              "summary": "用户表示可以，让助手继续。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手继续生成纪要，列出三个行动项的风险标记（登录流程高、接口低、部署中）。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出登录流程风险标记错了，应该是中风险不是高风险。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T009",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "不用了，可以结束了。",
+          "assistant_context": "助手已添加验收人列，但尚未填写具体人员。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手继续生成纪要，列出三个行动项的风险标记（登录流程高、接口低、部署中）。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出登录流程风险标记错了，应该是中风险不是高风险。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手修正登录流程风险为中级，其他不变。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求再加一列验收人，每个行动项指定一个验收人。"
+            }
+          ]
+        }
+      ]
+    },
+    "S008": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "user_message": "帮我整理部门周例会纪要，每个事项必须注明责任人、风险和截止时间。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "TASK_INPUT",
+            "PROVIDE_INFO"
+          ],
+          "user_message": "我在研发部，本周讨论了三个事情：新版本发布延期、线上故障复盘、下周排期。",
+          "assistant_context": "助手生成了初步纪要，包含三个事项，但未列出责任人、风险和截止时间。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求整理部门周例会纪要，每个事项注明责任人、风险和截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成了初步纪要，包含三个事项，但未列出责任人、风险和截止时间。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "CORRECT"
+          ],
+          "user_message": "行动项负责人好像都没列出来，加上吧。",
+          "assistant_context": "助手更新了纪要，添加了责任人和风险标记，但部分事项责任人仍空缺。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求整理部门周例会纪要，每个事项注明责任人、风险和截止时间。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成了初步纪要，包含三个事项，但未列出责任人、风险和截止时间。"
+            },
+            {
+              "role": "user",
+              "summary": "用户补充了三个讨论事项：新版本发布延期、线上故障复盘、下周排期。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手更新了纪要，添加了责任人和风险标记，但部分事项责任人仍空缺。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "CORRECT"
+          ],
+          "user_message": "好，再检查一下风险项，还有责任人要明确到具体人名。",
+          "assistant_context": "助手补充了责任人，但风险项标记不完整，且部分责任人是部门而非个人。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户补充了三个讨论事项：新版本发布延期、线上故障复盘、下周排期。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手更新了纪要，添加了责任人和风险标记，但部分事项责任人仍空缺。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出行动项负责人没列出来，要求加上。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手补充了责任人，但风险项标记不完整，且部分责任人是部门而非个人。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以了，发给我。",
+          "assistant_context": "助手已将所有事项的责任人改为具体人名（如王磊、赵敏），并完善了风险等级。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户指出行动项负责人没列出来，要求加上。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手补充了责任人，但风险项标记不完整，且部分责任人是部门而非个人。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求再检查风险项，并确保责任人明确到具体人名。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已将所有事项的责任人改为具体人名（如王磊、赵敏），并完善了风险等级。"
+            }
+          ]
+        }
+      ]
+    },
+    "S009": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "TASK_INPUT",
+            "REFINE"
+          ],
+          "user_message": "帮我整理今天的项目例会纪要，每个人都要有负责人和截止时间，另外把风险列出来。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "会议内容是：李雷说前端进度50%，预计下周五完成；韩梅梅说后端联调需延期3天；王伟说测试环境已就绪。",
+          "assistant_context": "助手已开始整理纪要，但尚未输出具体内容。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户请求整理例会纪要，要求含负责人、截止时间和风险。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手开始整理但尚未输出具体内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供了李雷、韩梅梅、王伟的发言概要。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "PROVIDE_INFO",
+            "REFINE"
+          ],
+          "user_message": "哦对了，我是产品部张明，后续这类纪要模板里加一列优先级。",
+          "assistant_context": "助手生成了包含负责人和截止时间的初步纪要，但缺少优先级。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手开始整理但尚未输出具体内容。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供了李雷、韩梅梅、王伟的发言概要。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成了含负责人和截止时间的初步纪要，缺优先级。"
+            },
+            {
+              "role": "user",
+              "summary": "用户表明是产品部张明，要求后续加优先级列。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "你刚才那版遗漏了后端联调延期的负责人，而且我希望风险单独用一段写清楚。",
+          "assistant_context": "助手回复中列出了前端、后端、测试三项，但后端联调没有标注负责人，风险只是简单一句。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手生成了含负责人和截止时间的初步纪要，缺优先级。"
+            },
+            {
+              "role": "user",
+              "summary": "用户表明是产品部张明，要求后续加优先级列。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手列出三项，后端联调缺负责人，风险简单一句。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出遗漏后端负责人，要求风险单独成段。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "可以，整体语气再正式一点。",
+          "assistant_context": "助手补充了后端负责人为韩梅梅，并将风险单独成段。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手列出三项，后端联调缺负责人，风险简单一句。"
+            },
+            {
+              "role": "user",
+              "summary": "用户指出遗漏后端负责人，要求风险单独成段。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手补充后端负责人为韩梅梅，风险单独成段。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求整体语气更正式。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T006",
+          "dialogue_acts": [
+            "TASK_INPUT",
+            "CORRECT"
+          ],
+          "user_message": "不是，风险段里把‘可能延3天’改成‘预估延期3天，需周五前确认’。",
+          "assistant_context": "助手生成的文档中风险段措辞为‘可能延3天’。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手补充后端负责人为韩梅梅，风险单独成段。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求整体语气更正式。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手将风险措辞写为‘可能延3天’。"
+            },
+            {
+              "role": "user",
+              "summary": "用户否定，要求改为‘预估延期3天，需周五前确认’。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T007",
+          "dialogue_acts": [
+            "TASK_INPUT",
+            "CORRECT"
+          ],
+          "user_message": "再加一列负责人，已经加了，但我的意思是前端负责人李雷、后端负责人韩梅梅、测试负责人王伟各自单独一行。",
+          "assistant_context": "助手在前一版中已增加负责人列，但未按人拆分。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手将风险措辞写为‘可能延3天’。"
+            },
+            {
+              "role": "user",
+              "summary": "用户否定，要求改为‘预估延期3天，需周五前确认’。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已增加负责人列，但未按人拆分。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求按人单独一行，明确各负责人名字。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T008",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以。发给我吧。",
+          "assistant_context": "助手按人拆分并重新排版。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手已增加负责人列，但未按人拆分。"
+            },
+            {
+              "role": "user",
+              "summary": "用户要求按人单独一行，明确各负责人名字。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手按人拆分并重新排版。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求发送。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T009",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "等等，再加一个截止时间列，用Excel格式。",
+          "assistant_context": "助手已生成最终版但尚未发送。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手按人拆分并重新排版。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求发送。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手生成最终版但尚未发送。"
+            },
+            {
+              "role": "user",
+              "summary": "用户临时要求加截止时间列，用Excel格式。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T010",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以，继续。",
+          "assistant_context": "助手已添加截止时间列并转为Excel格式。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手生成最终版但尚未发送。"
+            },
+            {
+              "role": "user",
+              "summary": "用户临时要求加截止时间列，用Excel格式。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手添加截止时间列并转为Excel格式。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求继续。"
+            }
+          ]
+        }
+      ]
+    },
+    "S010": {
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "user_message": "生成上周五评审会纪要，每个行动项要明确责任人，并给出风险等级。",
+          "assistant_context": "",
+          "previous_turns_summary": []
+        },
+        {
+          "turn_id": "T002",
+          "dialogue_acts": [
+            "TASK_INPUT"
+          ],
+          "user_message": "内容是：①UI验收通过，但缺两个icon；②后端API文档需补全；③测试环境部署计划。",
+          "assistant_context": "助手已等待材料。",
+          "previous_turns_summary": [
+            {
+              "role": "user",
+              "summary": "用户要求生成评审会纪要，明确每个行动项责任人和风险等级。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手表示已等待用户提供材料。"
+            },
+            {
+              "role": "user",
+              "summary": "用户提供了会议内容：UI验收通过缺两个icon、后端API需补全、测试部署计划。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T003",
+          "dialogue_acts": [
+            "PROVIDE_INFO",
+            "REFINE"
+          ],
+          "user_message": "我是设计部赵六，后面这类纪要都在标题加上'评审'二字。",
+          "assistant_context": "助手生成了包含责任人和风险等级的纪要草稿。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手生成了包含责任人和风险等级的纪要草稿。"
+            },
+            {
+              "role": "user",
+              "summary": "用户自称设计部赵六，要求后续纪要标题加上'评审'二字。"
+            },
+            {
+              "role": "assistant",
+              "summary": "助手已添加'评审'标题，但指出语气偏口语。"
+            },
+            {
+              "role": "user",
+              "summary": "用户认可，要求整体语气更正式，特别是风险部分。"
+            }
+          ]
+        },
+        {
+          "turn_id": "T004",
+          "dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "user_message": "可以，整体语气再正式一点，特别是风险部分。",
+          "assistant_context": "助手已添加'评审'标题，但语气偏口语。",
+          "previous_turns_summary": [
+            {
+              "role": "assistant",
+              "summary": "助手已将语气调整为正式，并强调风险部分。"
+            },
+            {
+              "role": "user",
+              "summary": "用户同意并指示助手发送。"
+            },
+            {
+              "role": "assistant",
+              "summary": ""
+            },
+            {
+              "role": "user",
+              "summary": ""
+            }
+          ]
+        },
+        {
+          "turn_id": "T005",
+          "dialogue_acts": [
+            "CONTROL"
+          ],
+          "user_message": "可以。发吧。",
+          "assistant_context": "助手已将语气调整为正式，并强调风险部分。",
+          "previous_turns_summary": []
+        }
+      ]
+    }
+  }
+}

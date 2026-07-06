@@ -1,0 +1,472 @@
+{
+  "user_id": "default",
+  "candidate_rules": [
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "会议纪要行动项必须包含负责人（具体人名）、风险等级、截止时间，并增加优先级列（可用P0/P1/P2或高/中/低表示，高优先级可标红）。",
+      "evidence": [
+        {
+          "session_id": "S001",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+REFINE",
+          "user_message": "帮我整理一下今天下午的项目评审会纪要，每个行动项要标注负责人、风险评估和截止时间。"
+        },
+        {
+          "session_id": "S001",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "你漏掉了第三个行动项的负责人，应该是我。另外，再加一列优先级。"
+        },
+        {
+          "session_id": "S002",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+TASK_INPUT+REFINE",
+          "user_message": "请帮忙生成上周五的研发例会纪要，必须写清楚每个行动项的负责人、风险等级和截止日期。"
+        },
+        {
+          "session_id": "S002",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE",
+          "user_message": "再加一列优先级，按P0/P1标注。"
+        },
+        {
+          "session_id": "S002",
+          "turn_id": "T010",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "你刚刚把截止时间写错了，应该是下周五。另外再加一行备注。"
+        },
+        {
+          "session_id": "S003",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+REFINE",
+          "user_message": "帮我整理一下今天项目评审会的纪要，要求列出每个问题的责任人、风险等级和预计整改截止时间。"
+        },
+        {
+          "session_id": "S003",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "我看你刚才的纪要漏掉了接口文档的责任人王芳，而且需要再加一列优先级，高优先级的标注红色。"
+        },
+        {
+          "session_id": "S004",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+REFINE",
+          "user_message": "帮我整理本周项目例会纪要，要求按责任部门列出行动项，并标注风险等级和计划完成日期。"
+        },
+        {
+          "session_id": "S004",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "之前那份我看了，赵阳那项缺了负责人，还有整个纪要里加一列优先级，用P0/P1/P2表示。"
+        },
+        {
+          "session_id": "S004",
+          "turn_id": "T008",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "张涛那项也加上优先级，另外所有行动项的责任人后面加上所属部门。"
+        },
+        {
+          "session_id": "S005",
+          "turn_id": "T002",
+          "dialogue_act": "REFINE",
+          "user_message": "每个行动项后面加上截至日期和负责人。"
+        },
+        {
+          "session_id": "S005",
+          "turn_id": "T003",
+          "dialogue_act": "CORRECT",
+          "user_message": "负责人只写了部门名，不够具体，改为写人名。"
+        },
+        {
+          "session_id": "S005",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE",
+          "user_message": "好，每个行动项再加一个优先级（高/中/低）。"
+        },
+        {
+          "session_id": "S006",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+TASK_INPUT+PROVIDE_INFO+REFINE",
+          "user_message": "整理一下今天的评审会纪要，要点需包含责任人、风险点和截止时间。我是赵六，产品部。"
+        },
+        {
+          "session_id": "S007",
+          "turn_id": "T002",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "讨论的几个要点：优化登录流程、接口性能测试、部署方案评审。每个行动项都要加上截止时间。"
+        },
+        {
+          "session_id": "S007",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "你少列了一个行动项的负责人，测试那块是李伟负责的，还有帮我加一列优先级。"
+        },
+        {
+          "session_id": "S008",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+REFINE",
+          "user_message": "帮我整理部门周例会纪要，每个事项必须注明责任人、风险和截止时间。"
+        },
+        {
+          "session_id": "S008",
+          "turn_id": "T003",
+          "dialogue_act": "CORRECT",
+          "user_message": "行动项负责人好像都没列出来，加上吧。"
+        },
+        {
+          "session_id": "S009",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+TASK_INPUT+REFINE",
+          "user_message": "帮我整理今天的项目例会纪要，每个人都要有负责人和截止时间，另外把风险列出来。"
+        },
+        {
+          "session_id": "S009",
+          "turn_id": "T003",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "哦对了，我是产品部张明，后续这类纪要模板里加一列优先级。"
+        },
+        {
+          "session_id": "S009",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "你刚才那版遗漏了后端联调延期的负责人，而且我希望风险单独用一段写清楚。"
+        },
+        {
+          "session_id": "S009",
+          "turn_id": "T009",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "等等，再加一个截止时间列，用Excel格式。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "会议纪要整体语气采用正式书面风格。",
+      "evidence": [
+        {
+          "session_id": "S002",
+          "turn_id": "T008",
+          "dialogue_act": "REFINE",
+          "user_message": "可以，整体语气再正式一点。"
+        },
+        {
+          "session_id": "S004",
+          "turn_id": "T005",
+          "dialogue_act": "REFINE",
+          "user_message": "可以，整体语气再正式一点，用词要书面化。"
+        },
+        {
+          "session_id": "S006",
+          "turn_id": "T003",
+          "dialogue_act": "REFINE",
+          "user_message": "可以，整体语气再正式一点。"
+        },
+        {
+          "session_id": "S007",
+          "turn_id": "T003",
+          "dialogue_act": "CORRECT",
+          "user_message": "可以，整体语气再正式一点，像给领导汇报的版本。"
+        },
+        {
+          "session_id": "S009",
+          "turn_id": "T005",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "可以，整体语气再正式一点。"
+        },
+        {
+          "session_id": "S010",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "可以，整体语气再正式一点，特别是风险部分。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "行动项表格增加备注栏。",
+      "evidence": [
+        {
+          "session_id": "S002",
+          "turn_id": "T010",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "你刚刚把截止时间写错了，应该是下周五。另外再加一行备注。"
+        },
+        {
+          "session_id": "S005",
+          "turn_id": "T007",
+          "dialogue_act": "REFINE",
+          "user_message": "每项任务后面再增加一个备注栏，比如是否依赖第三方。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "截止时间列使用Excel格式。",
+      "evidence": [
+        {
+          "session_id": "S009",
+          "turn_id": "T009",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "等等，再加一个截止时间列，用Excel格式。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "高优先级的行动项标注红色。",
+      "evidence": [
+        {
+          "session_id": "S003",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "我看你刚才的纪要漏掉了接口文档的责任人王芳，而且需要再加一列优先级，高优先级的标注红色。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "风险单独用一段写清楚，不混在行动项中。",
+      "evidence": [
+        {
+          "session_id": "S009",
+          "turn_id": "T004",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "你刚才那版遗漏了后端联调延期的负责人，而且我希望风险单独用一段写清楚。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "负责人按角色（前端、后端、测试）分别单独一行。",
+      "evidence": [
+        {
+          "session_id": "S009",
+          "turn_id": "T007",
+          "dialogue_act": "TASK_INPUT+CORRECT",
+          "user_message": "再加一列负责人，已经加了，但我的意思是前端负责人李雷、后端负责人韩梅梅、测试负责人王伟各自单独一行。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "每个行动项责任人后面加上所属部门。",
+      "evidence": [
+        {
+          "session_id": "S004",
+          "turn_id": "T008",
+          "dialogue_act": "REFINE+CORRECT",
+          "user_message": "张涛那项也加上优先级，另外所有行动项的责任人后面加上所属部门。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "修正风险等级需准确（如中风险非高）。",
+      "evidence": [
+        {
+          "session_id": "S007",
+          "turn_id": "T007",
+          "dialogue_act": "CORRECT",
+          "user_message": "不对，登录流程那个行动项的风险标记错了，应该是中风险不是高。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "collaboration_standards",
+      "candidate_rule": "会议纪要完成后默认发送给当前用户（根据用户提供的姓名或邮箱）。",
+      "evidence": [
+        {
+          "session_id": "S002",
+          "turn_id": "T006",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "我的邮箱是zhangwei@company.com，以后纪要直接发我。"
+        },
+        {
+          "session_id": "S004",
+          "turn_id": "T003",
+          "dialogue_act": "TASK_INPUT+PROVIDE_INFO+REFINE",
+          "user_message": "我是行政部的刘敏，以后所有例会纪要都交给我归档，帮我加上我的名字。"
+        },
+        {
+          "session_id": "S007",
+          "turn_id": "T005",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "对了，我叫张琳，质量管理部的，后续这种评审纪要可以默认发我一份。"
+        }
+      ],
+      "need_user_confirmation": true
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张伟（产品部）负责用户增长项目。",
+      "evidence": [
+        {
+          "session_id": "S001",
+          "turn_id": "T002",
+          "dialogue_act": "PROVIDE_INFO",
+          "user_message": "我是产品部的张伟，主要负责用户增长项目。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "employee_project"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张伟（产品部）邮箱zhangwei@company.com，纪要发送给此邮箱。",
+      "evidence": [
+        {
+          "session_id": "S002",
+          "turn_id": "T006",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "我的邮箱是zhangwei@company.com，以后纪要直接发我。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "default_email"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张伟（研发部测试组）负责会议纪要整理。",
+      "evidence": [
+        {
+          "session_id": "S003",
+          "turn_id": "T003",
+          "dialogue_act": "PROVIDE_INFO",
+          "user_message": "我叫张伟，是研发部测试组的，后续这类会议纪要的整理都找我。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "meeting_notes_owner"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户刘敏（行政部）负责纪要归档，加其姓名。",
+      "evidence": [
+        {
+          "session_id": "S004",
+          "turn_id": "T003",
+          "dialogue_act": "TASK_INPUT+PROVIDE_INFO+REFINE",
+          "user_message": "我是行政部的刘敏，以后所有例会纪要都交给我归档，帮我加上我的名字。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "archive_contact"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户赵六（产品部）要求纪要包含责任人、风险点和截止时间。",
+      "evidence": [
+        {
+          "session_id": "S006",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+TASK_INPUT+PROVIDE_INFO+REFINE",
+          "user_message": "整理一下今天的评审会纪要，要点需包含责任人、风险点和截止时间。我是赵六，产品部。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "required_fields"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张琳（质量管理部）希望默认收到评审纪要。",
+      "evidence": [
+        {
+          "session_id": "S007",
+          "turn_id": "T005",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "对了，我叫张琳，质量管理部的，后续这种评审纪要可以默认发我一份。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "default_cc"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张明（产品部）要求模板增加优先级列。",
+      "evidence": [
+        {
+          "session_id": "S009",
+          "turn_id": "T003",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "哦对了，我是产品部张明，后续这类纪要模板里加一列优先级。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "priority_column"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户赵六（设计部）要求纪要标题添加'评审'二字。",
+      "evidence": [
+        {
+          "session_id": "S010",
+          "turn_id": "T003",
+          "dialogue_act": "PROVIDE_INFO+REFINE",
+          "user_message": "我是设计部赵六，后面这类纪要都在标题加上'评审'二字。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "memory_field": "title_suffix"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "",
+      "candidate_rule": "当用户要求对高风险项加标记时，需特别注意风险部分的格式和责任人列全。",
+      "evidence": [
+        {
+          "session_id": "S007",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+REFINE",
+          "user_message": "帮我整理一下今天项目评审会的纪要，重点列出行动项和责任人，另外对高风险项加个标记。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "parent_profile_id": "meeting_notes",
+      "sub_profile_condition": "用户要求对高风险项加标记"
+    },
+    {
+      "profile_id": "meeting_notes",
+      "target_dimension": "",
+      "candidate_rule": "当用户要求把风险列出来时，需注意角色分列和风险单独段等格式要求。",
+      "evidence": [
+        {
+          "session_id": "S009",
+          "turn_id": "T001",
+          "dialogue_act": "INITIATE+TASK_INPUT+REFINE",
+          "user_message": "帮我整理今天的项目例会纪要，每个人都要有负责人和截止时间，另外把风险列出来。"
+        }
+      ],
+      "need_user_confirmation": true,
+      "parent_profile_id": "meeting_notes",
+      "sub_profile_condition": "用户要求把风险列出来"
+    }
+  ],
+  "status": "awaiting_user_confirmation"
+}

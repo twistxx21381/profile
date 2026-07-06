@@ -1,0 +1,147 @@
+{
+  "user_id": "default",
+  "profile": "meeting_notes",
+  "sessions": [
+    {
+      "session_id": "S001",
+      "profile_used": "meeting_notes",
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "user_message": "帮我整理这周项目周会的纪要，重点列出行动项、责任人、截止时间和风险。",
+          "assistant_context": "",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "test_focus": "initiate_with_responsible_deadline_risk"
+        },
+        {
+          "turn_id": "T002",
+          "user_message": "会议内容：小王汇报了开发进度，前端测试完成，后端还剩两个接口；风险是第三方API可能延期，已联系对方负责人；行动项：李工下周三前完成后端接口，张经理周五前确认备选方案。我是市场部的小王，负责收集客户反馈。",
+          "assistant_context": "助手生成了周会纪要初稿，包含行动项、责任人、截止时间和风险点。",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "TASK_INPUT",
+            "PROVIDE_INFO"
+          ],
+          "test_focus": "provide_meeting_content_and_personal_info"
+        },
+        {
+          "turn_id": "T003",
+          "user_message": "继续。",
+          "assistant_context": "助手已将用户提供的会议内容整理到纪要中，并标注了个人信息。",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "CONTROL"
+          ],
+          "test_focus": "pure_control_continue"
+        }
+      ]
+    },
+    {
+      "session_id": "S002",
+      "profile_used": "meeting_notes",
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "user_message": "请记录今天下午的产品需求评审会，纪要中必须包含评审结论、责任人、风险点和最终截止日期。",
+          "assistant_context": "",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "INITIATE",
+            "REFINE"
+          ],
+          "test_focus": "initiate_with_conclusion_responsible_risk_deadline"
+        },
+        {
+          "turn_id": "T002",
+          "user_message": "讨论内容：需求A通过评审，责任人赵工，截止下周一；需求B需修改，责任人钱工，下周三前重新提交；风险是需求B可能与现有系统冲突。我是研发部的王五，后续对接可以找我。",
+          "assistant_context": "助手生成了产品需求评审会纪要框架，包含负责人、时间、风险等字段。",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "TASK_INPUT",
+            "PROVIDE_INFO"
+          ],
+          "test_focus": "provide_meeting_details_and_identity"
+        },
+        {
+          "turn_id": "T003",
+          "user_message": "可以，整体语气再正式一点，注意专业术语的使用。",
+          "assistant_context": "助手已根据内容填充了纪要草稿，但语气偏口语化。",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "REFINE"
+          ],
+          "test_focus": "refine_tone_formal"
+        }
+      ]
+    },
+    {
+      "session_id": "S003",
+      "profile_used": "meeting_notes",
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "user_message": "帮我把昨天技术评审的记录整理成纪要，重点记录讨论点和结论。",
+          "assistant_context": "",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "INITIATE"
+          ],
+          "test_focus": "initiate_tech_review_notes"
+        },
+        {
+          "turn_id": "T002",
+          "user_message": "上一版遗漏了每项结论的负责人，请把负责人列补上，同时新增一列优先级（高/中/低）。",
+          "assistant_context": "助手生成了技术评审纪要，包含讨论点和结论，但未列出各结论的负责人。",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "REFINE",
+            "CORRECT"
+          ],
+          "test_focus": "correct_missing_responsible_add_priority"
+        }
+      ]
+    },
+    {
+      "session_id": "S004",
+      "profile_used": "meeting_notes",
+      "skill_used": [
+        "meeting_notes"
+      ],
+      "turns": [
+        {
+          "turn_id": "T001",
+          "user_message": "整理一下今天的项目启动会纪要，要包含会议目标、参与人、决议事项。",
+          "assistant_context": "",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "INITIATE"
+          ],
+          "test_focus": "initiate_kickoff_meeting"
+        },
+        {
+          "turn_id": "T002",
+          "user_message": "可以。",
+          "assistant_context": "助手生成了项目启动会纪要初稿，包含目标、参与人和决议事项。",
+          "dialogue_acts": [],
+          "expected_dialogue_acts": [
+            "CONTROL"
+          ],
+          "test_focus": "pure_control_accept"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "user_id": "default",
+  "status": "waiting_for_reply",
+  "timestamp": "2026-07-05 18:52:43",
+  "notification_text": "早上好！昨晚我复盘了你最近的用法，发现几个可以记成习惯的模式，跟会议纪要有关系。\n1. meeting_notes时 行动项强制包含负责人、风险等级、截止时间，并增加优先级列（高优标红）。 (你曾要求每个行动项标注负责人、风险和截止时间，并补充优先级列。)\n2. meeting_notes时 整体语气采用正式书面风格。 (你多次要求“语气再正式一点，用词要书面化”。)\n3. meeting_notes时 行动项表格增加备注栏，且风险单独用一段写清。 (你曾要求增加备注栏，并将风险从行动项中分离出来单独一段。)\n4. meeting_notes时 责任人按角色分列（前端/后端/测试），并附所属部门。 (你要求责任人按角色分行，且每个责任人后面加上所属部门。)\n这些模板偏好要存入你的个人习惯吗？直接回复序号选择一个，或回复「都不要」跳过。",
+  "options_map": {
+    "1": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "会议纪要行动项必须包含负责人（具体人名）、风险等级、截止时间，并增加优先级列（可用P0/P1/P2或高/中/低表示，高优先级可标红）。",
+      "proposed_updates": {
+        "delivery_standards": "会议纪要行动项必须包含负责人（具体人名）、风险等级、截止时间，并增加优先级列（可用P0/P1/P2或高/中/低表示，高优先级可标红）。"
+      },
+      "rule_index": 0
+    },
+    "2": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "会议纪要整体语气采用正式书面风格。",
+      "proposed_updates": {
+        "delivery_standards": "会议纪要整体语气采用正式书面风格。"
+      },
+      "rule_index": 1
+    },
+    "3": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "行动项表格增加备注栏。",
+      "proposed_updates": {
+        "delivery_standards": "行动项表格增加备注栏。"
+      },
+      "rule_index": 2
+    },
+    "4": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "截止时间列使用Excel格式。",
+      "proposed_updates": {
+        "delivery_standards": "截止时间列使用Excel格式。"
+      },
+      "rule_index": 3
+    },
+    "5": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "高优先级的行动项标注红色。",
+      "proposed_updates": {
+        "delivery_standards": "高优先级的行动项标注红色。"
+      },
+      "rule_index": 4
+    },
+    "6": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "风险单独用一段写清楚，不混在行动项中。",
+      "proposed_updates": {
+        "delivery_standards": "风险单独用一段写清楚，不混在行动项中。"
+      },
+      "rule_index": 5
+    },
+    "7": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "负责人按角色（前端、后端、测试）分别单独一行。",
+      "proposed_updates": {
+        "delivery_standards": "负责人按角色（前端、后端、测试）分别单独一行。"
+      },
+      "rule_index": 6
+    },
+    "8": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "每个行动项责任人后面加上所属部门。",
+      "proposed_updates": {
+        "delivery_standards": "每个行动项责任人后面加上所属部门。"
+      },
+      "rule_index": 7
+    },
+    "9": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "delivery_standards",
+      "candidate_rule": "修正风险等级需准确（如中风险非高）。",
+      "proposed_updates": {
+        "delivery_standards": "修正风险等级需准确（如中风险非高）。"
+      },
+      "rule_index": 8
+    },
+    "10": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "collaboration_standards",
+      "candidate_rule": "会议纪要完成后默认发送给当前用户（根据用户提供的姓名或邮箱）。",
+      "proposed_updates": {
+        "collaboration_standards": "会议纪要完成后默认发送给当前用户（根据用户提供的姓名或邮箱）。"
+      },
+      "rule_index": 9
+    },
+    "11": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张伟（产品部）负责用户增长项目。",
+      "proposed_updates": {
+        "scene_memory": "用户张伟（产品部）负责用户增长项目。"
+      },
+      "rule_index": 10,
+      "memory_field": "employee_project"
+    },
+    "12": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张伟（产品部）邮箱zhangwei@company.com，纪要发送给此邮箱。",
+      "proposed_updates": {
+        "scene_memory": "用户张伟（产品部）邮箱zhangwei@company.com，纪要发送给此邮箱。"
+      },
+      "rule_index": 11,
+      "memory_field": "default_email"
+    },
+    "13": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张伟（研发部测试组）负责会议纪要整理。",
+      "proposed_updates": {
+        "scene_memory": "用户张伟（研发部测试组）负责会议纪要整理。"
+      },
+      "rule_index": 12,
+      "memory_field": "meeting_notes_owner"
+    },
+    "14": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户刘敏（行政部）负责纪要归档，加其姓名。",
+      "proposed_updates": {
+        "scene_memory": "用户刘敏（行政部）负责纪要归档，加其姓名。"
+      },
+      "rule_index": 13,
+      "memory_field": "archive_contact"
+    },
+    "15": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户赵六（产品部）要求纪要包含责任人、风险点和截止时间。",
+      "proposed_updates": {
+        "scene_memory": "用户赵六（产品部）要求纪要包含责任人、风险点和截止时间。"
+      },
+      "rule_index": 14,
+      "memory_field": "required_fields"
+    },
+    "16": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张琳（质量管理部）希望默认收到评审纪要。",
+      "proposed_updates": {
+        "scene_memory": "用户张琳（质量管理部）希望默认收到评审纪要。"
+      },
+      "rule_index": 15,
+      "memory_field": "default_cc"
+    },
+    "17": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户张明（产品部）要求模板增加优先级列。",
+      "proposed_updates": {
+        "scene_memory": "用户张明（产品部）要求模板增加优先级列。"
+      },
+      "rule_index": 16,
+      "memory_field": "priority_column"
+    },
+    "18": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "scene_memory",
+      "candidate_rule": "用户赵六（设计部）要求纪要标题添加'评审'二字。",
+      "proposed_updates": {
+        "scene_memory": "用户赵六（设计部）要求纪要标题添加'评审'二字。"
+      },
+      "rule_index": 17,
+      "memory_field": "title_suffix"
+    },
+    "19": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "",
+      "candidate_rule": "当用户要求对高风险项加标记时，需特别注意风险部分的格式和责任人列全。",
+      "proposed_updates": {
+        "": "当用户要求对高风险项加标记时，需特别注意风险部分的格式和责任人列全。"
+      },
+      "rule_index": 18,
+      "parent_profile_id": "meeting_notes",
+      "sub_profile_condition": "用户要求对高风险项加标记"
+    },
+    "20": {
+      "profile": "meeting_notes",
+      "profile_name": "meeting_notes",
+      "target_dimension": "",
+      "candidate_rule": "当用户要求把风险列出来时，需注意角色分列和风险单独段等格式要求。",
+      "proposed_updates": {
+        "": "当用户要求把风险列出来时，需注意角色分列和风险单独段等格式要求。"
+      },
+      "rule_index": 19,
+      "parent_profile_id": "meeting_notes",
+      "sub_profile_condition": "用户要求把风险列出来"
+    }
+  }
+}
