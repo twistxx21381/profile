@@ -112,6 +112,7 @@ class CandidateRule:
     evidence: List["EvidenceTurn"] = field(default_factory=list)
     need_user_confirmation: bool = True
     parent_profile_id: str = ""         # 非空→子Profile创建（异常偏离来源）
+    sub_profile_name: str = ""          # 建议创建的子 Profile 名称
     sub_profile_condition: str = ""     # 触发子Profile的条件描述
     memory_field: str = ""              # 场景记忆 YAML 键名（scene_memory 维度专用）
 
@@ -125,6 +126,8 @@ class CandidateRule:
         }
         if self.parent_profile_id:
             d["parent_profile_id"] = self.parent_profile_id
+        if self.sub_profile_name:
+            d["sub_profile_name"] = self.sub_profile_name
         if self.sub_profile_condition:
             d["sub_profile_condition"] = self.sub_profile_condition
         if self.memory_field:

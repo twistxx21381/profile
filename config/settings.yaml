@@ -1,9 +1,10 @@
-# ==========================================
+﻿# ==========================================
 # 需求4 —— 业务场景配置层(SoP) 配置文件
 # ==========================================
 
 llm:
-  api_key: "${DEEPSEEK_API_KEY}"
+  # 密钥仅从环境变量读取；请在系统中配置 DEEPSEEK_API_KEY。
+  api_key_env: "DEEPSEEK_API_KEY"
   base_url: "https://api.deepseek.com"
   default_model: "deepseek-v4-flash"
   timeout: 60
@@ -40,7 +41,9 @@ storage:
   profile_dir: "~/.claude/profiles"
 
 pipeline:
+  sub_profile_batch_size: 8
   models:
+    classifier: "deepseek-v4-flash"
     feature_extractor: "deepseek-v4-flash"
     dimension_mapper: "deepseek-v4-flash"
     notification: "deepseek-v4-flash"

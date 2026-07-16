@@ -1,7 +1,8 @@
 import json
 import logging
 import os
-from typing import List, Optional
+from datetime import datetime
+from typing import Dict, List, Optional
 
 from .llm_client import LLMClient
 from models.profile import DraftProfile, NotificationData, NotificationOption
@@ -9,149 +10,144 @@ from models.profile import DraftProfile, NotificationData, NotificationOption
 logger = logging.getLogger("Notification")
 
 
+def _rule_fingerprint(entry: dict) -> str:
+    """用于增量合并的稳定规则标识；不以展示序号作为业务主键。"""
+    parts = (
+        entry.get("profile", ""),
+        entry.get("profile_name", ""),
+        entry.get("target_dimension", ""),
+        entry.get("candidate_rule", ""),
+        entry.get("parent_profile_id", ""),
+        entry.get("sub_profile_name", ""),
+        entry.get("sub_profile_condition", ""),
+        entry.get("memory_field", ""),
+    )
+    return "\u241f".join(str(part) for part in parts)
+
+
+def _evidence_text(rule) -> str:
+    evidence_parts = []
+    for evidence in rule.evidence[:2]:
+        message = evidence.user_message or ""
+        snippet = message[:30] + "..." if len(message) > 30 else message
+        evidence_parts.append(f"{evidence.session_id}/{evidence.turn_id}「{snippet}」")
+    return "、".join(evidence_parts) if evidence_parts else "近期多次出现"
+
+
+def _build_new_entries(draft_profiles: List[DraftProfile]) -> List[dict]:
+    """由候选规则生成待确认项；展示和写回均使用同一份 entry。"""
+    entries = []
+    for draft in draft_profiles:
+        for rule_index, rule in enumerate(draft.candidate_rules):
+            if not rule.candidate_rule:
+                continue
+            entry = {
+                "profile": draft.profile,
+                "profile_name": draft.profile_name,
+                "target_dimension": rule.target_dimension,
+                "candidate_rule": rule.candidate_rule,
+                "proposed_updates": {rule.target_dimension: rule.candidate_rule},
+                "rule_index": rule_index,
+                "evidence": _evidence_text(rule),
+            }
+            if rule.parent_profile_id:
+                entry["parent_profile_id"] = rule.parent_profile_id
+            if rule.sub_profile_name:
+                entry["sub_profile_name"] = rule.sub_profile_name
+            if rule.sub_profile_condition:
+                entry["sub_profile_condition"] = rule.sub_profile_condition
+            if rule.memory_field:
+                entry["memory_field"] = rule.memory_field
+            entries.append(entry)
+    return entries
+
+
+def _notification_from_options_map(options_map: Dict[str, dict]) -> NotificationData:
+    options = []
+    for raw_id in sorted(options_map, key=lambda value: int(value) if str(value).isdigit() else 10**9):
+        entry = options_map[raw_id]
+        if entry.get("parent_profile_id"):
+            description = (
+                f"建议创建子 Profile「{entry.get('sub_profile_name') or entry.get('sub_profile_condition') or '未命名子场景'}」："
+                f"{entry.get('sub_profile_condition') or entry.get('candidate_rule', '')}"
+            )
+        else:
+            description = entry.get("candidate_rule", "")
+        options.append(NotificationOption(
+            id=int(raw_id) if str(raw_id).isdigit() else len(options) + 1,
+            profile=entry.get("profile_name", entry.get("profile", "")),
+            description=description,
+            evidence=entry.get("evidence", "近期多次出现"),
+            target_dimension=entry.get("target_dimension", ""),
+            rule_index=entry.get("rule_index", 0),
+        ))
+    return NotificationData(
+        greeting="我从近期对话中整理出以下可复用规则，请确认要写入哪些：",
+        options=options,
+        closing="请回复序号（可多选，如“1、3”），或回复“都不要”。",
+    )
+
+
 def generate_notification(
     user_id: str, draft_profiles: List[DraftProfile], llm: LLMClient = None
 ) -> Optional[NotificationData]:
-    """
-    根据草稿 Profile 生成次日轻量确认提示。
-    先用模板生成基础结构，再通过 LLM 润色语气使其自然拟人。
-    返回 NotificationData 或 None（无值得确认的内容时）。
-    """
-    if llm is None:
-        llm = LLMClient.get_instance()
-
-    logger.info(f"开始为用户 [{user_id}] 生成确认提示...")
-
-    # Step 1: 从 candidate_rules 中提取所有有效候选项
-    options = []
-    option_index = 1
-    for dp in draft_profiles:
-        for rule_idx, rule in enumerate(dp.candidate_rules):
-            if not rule.candidate_rule:
-                continue
-            # 构建紧凑证据展示字符串（取前2条 evidence）
-            evidence_parts = []
-            for e in rule.evidence[:2]:
-                msg_snippet = e.user_message[:30] + "..." if len(e.user_message) > 30 else e.user_message
-                evidence_parts.append(f"{e.session_id}/{e.turn_id}「{msg_snippet}」")
-            evidence_str = "、".join(evidence_parts) if evidence_parts else "近期多次出现"
-
-            options.append(NotificationOption(
-                id=option_index,
-                profile=dp.profile_name,
-                description=rule.candidate_rule,
-                evidence=evidence_str,
-                target_dimension=rule.target_dimension,
-                rule_index=rule_idx,
-            ))
-            option_index += 1
-
-    if not options:
-        logger.info(f"用户 [{user_id}] 没有提取到值得确认的新习惯")
+    """兼容接口：使用确定性模板生成通知，不再调用 LLM 改写选项。"""
+    entries = _build_new_entries(draft_profiles)
+    if not entries:
         return None
-
-    # Step 2: 使用 LLM 优化提示语气
-    habits_for_llm = [
-        {
-            "id": opt.id,
-            "profile": opt.profile,
-            "target_dimension": opt.target_dimension,
-            "description": opt.description,
-            "evidence": opt.evidence,
-        }
-        for opt in options
-    ]
-
-    system_prompt = (
-        "你是一个贴心、懂业务的数字助理。你的任务是根据昨日从用户对话中提取出的【行为特征】，"
-        "生成一段次日发送给用户的'习惯确认提示'。\n"
-        "语气要求：自然、亲切、像人（参考句式：昨晚我复盘了你最近的用法，发现几个可以记成习惯的模式……）。\n"
-        "呈现要求：每条习惯必须简短，并用括号附上极简的证据。\n\n"
-        "请返回 JSON 格式数据：\n"
-        "{\n"
-        '  "greeting": "问候语",\n'
-        '  "options": [{"id": 1, "profile": "Profile名", "description": "习惯描述", "evidence": "证据简短说明"}],\n'
-        '  "closing": "结束语（提示用户回复序号或拒绝，如：要记哪个？直接回序号，或回 都不要 。)"\n'
-        "}"
-    )
-    user_prompt = f"【提取到的用户新习惯】：\n{json.dumps(habits_for_llm, ensure_ascii=False, indent=2)}"
-
-    model = llm.get_pipeline_model("notification")
-    raw = llm.chat_json(system_prompt, user_prompt, model=model, temperature=0.4)
-
-    if raw and "options" in raw:
-        notification = NotificationData(
-            greeting=raw.get("greeting", "昨晚我复盘了你最近的用法，发现几个可以记成习惯的模式，你看要不要："),
-            options=[
-                NotificationOption(
-                    id=opt.get("id", i + 1),
-                    profile=opt.get("profile", ""),
-                    description=opt.get("description", ""),
-                    evidence=opt.get("evidence", ""),
-                )
-                for i, opt in enumerate(raw.get("options", []))
-            ],
-            closing=raw.get("closing", "要记哪个？直接回序号，或回\"都不要\"。"),
-        )
-    else:
-        # 兜底：纯模板生成
-        notification = NotificationData(
-            greeting="助理：昨晚我复盘了你最近的用法，发现几个可以记成习惯的模式，你看要不要：",
-            options=options,
-            closing="要记哪个？直接回序号，或回\"都不要\"。",
-        )
-
-    return notification
+    options_map = {str(index): entry for index, entry in enumerate(entries, start=1)}
+    return _notification_from_options_map(options_map)
 
 
 def run_notification(
     user_id: str, draft_profiles: List[DraftProfile], llm: LLMClient = None
 ) -> Optional[str]:
     """
-    通知生成阶段入口：
-    生成确认提示，创建 pending 状态文件等待用户回复。
-    返回 pending 状态文件路径，或 None。
+    增量保存待确认规则。
+
+    既有规则保留原展示序号，新 Profile 的候选仅追加新序号；展示文本和
+    options_map 从同一数据源生成，因此用户看到的序号与实际写回严格一致。
     """
     if llm is None:
         llm = LLMClient.get_instance()
 
-    notification = generate_notification(user_id, draft_profiles, llm)
-    if notification is None:
-        return None
-
-    # 构建序号到修改内容的映射（从 candidate_rules 驱动）
-    options_map = {}
-    option_idx = 1
-    for dp in draft_profiles:
-        for rule_idx, rule in enumerate(dp.candidate_rules):
-            if not rule.candidate_rule:
-                continue
-            dim_key = rule.target_dimension
-            entry = {
-                "profile": dp.profile,
-                "profile_name": dp.profile_name,
-                "target_dimension": dim_key,
-                "candidate_rule": rule.candidate_rule,
-                "proposed_updates": {dim_key: rule.candidate_rule},
-                "rule_index": rule_idx,
-            }
-            # 子 Profile 创建：携带父 Profile 和触发条件
-            if rule.parent_profile_id:
-                entry["parent_profile_id"] = rule.parent_profile_id
-            if rule.sub_profile_condition:
-                entry["sub_profile_condition"] = rule.sub_profile_condition
-            # 场景记忆：携带 YAML 键名
-            if rule.memory_field:
-                entry["memory_field"] = rule.memory_field
-            options_map[str(option_idx)] = entry
-            option_idx += 1
-
-    # 保存 pending 状态
     storage = llm.get_storage_config()
     data_dir = storage.get("data_dir", "./data_cache")
     os.makedirs(data_dir, exist_ok=True)
+    pending_file = os.path.join(data_dir, f"pending_{user_id}.json")
 
-    from datetime import datetime
+    previous_data = {}
+    if os.path.exists(pending_file):
+        try:
+            with open(pending_file, "r", encoding="utf-8") as handle:
+                previous_data = json.load(handle)
+        except (OSError, json.JSONDecodeError) as error:
+            logger.warning(f"读取既有待确认状态失败，将新建状态: {error}")
+
+    options_map = dict(previous_data.get("options_map", {}))
+    known_fingerprints = {
+        _rule_fingerprint(entry)
+        for entry in options_map.values()
+        if isinstance(entry, dict)
+    }
+    numeric_ids = [int(key) for key in options_map if str(key).isdigit()]
+    next_id = max(numeric_ids, default=0) + 1
+    added_count = 0
+
+    for entry in _build_new_entries(draft_profiles):
+        fingerprint = _rule_fingerprint(entry)
+        if fingerprint in known_fingerprints:
+            continue
+        options_map[str(next_id)] = entry
+        known_fingerprints.add(fingerprint)
+        next_id += 1
+        added_count += 1
+
+    if not options_map:
+        logger.info(f"用户 [{user_id}] 没有待确认的新规则")
+        return None
+
+    notification = _notification_from_options_map(options_map)
     state_data = {
         "user_id": user_id,
         "status": "waiting_for_reply",
@@ -159,16 +155,14 @@ def run_notification(
         "notification_text": notification.to_text(),
         "options_map": options_map,
     }
+    with open(pending_file, "w", encoding="utf-8") as handle:
+        json.dump(state_data, handle, ensure_ascii=False, indent=2)
 
-    pending_file = os.path.join(data_dir, f"pending_{user_id}.json")
-    with open(pending_file, "w", encoding="utf-8") as f:
-        json.dump(state_data, f, ensure_ascii=False, indent=2)
-
-    logger.info(f"确认提示已生成，待确认状态已保存至: {pending_file}")
-
-    # 打印预览
+    logger.info(
+        f"待确认状态已增量保存: user={user_id}, 新增={added_count}, "
+        f"当前待确认={len(options_map)}, file={pending_file}"
+    )
     print("\n========= 准备发送给用户的消息 =========")
     print(notification.to_text())
     print("=========================================\n")
-
     return pending_file

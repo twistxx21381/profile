@@ -33,6 +33,9 @@ from models.profile import (
 
 logger = logging.getLogger("FeatureExtractor")
 
+DEFAULT_FEATURE_CHUNK_SIZE = 20
+CORRECTION_FEATURE_CHUNK_SIZE = 15
+
 
 # ── 安全构造器 ───────────────────────────────────────────────
 
@@ -69,6 +72,8 @@ REPEAT_PATTERN_PROMPT = """
 【判定规则】
 
 1. 同一项具体要求必须出现在至少 2 个不同 session_id 中，才构成重复模式。
+   如果输入明确说明“这是分批局部提取”，则本批可以先输出局部候选，
+   最终是否满足跨 session 重复由后续合并阶段判断。
 2. 同一会话中多次表达相同要求，只计为 1 个会话证据。
 3. 重复不要求原句相同，但必须满足“目标相同 + 要求方向相同”。
 4. 不要仅因出现相同关键词就合并：
@@ -210,6 +215,8 @@ STABLE_SELECTION_PROMPT = """
    字段、流程、交付方式或信源要求。
 2. 同一项具体要求必须出现在至少 2 个不同 session_id 中，
    才可认定为稳定选择。
+   如果输入明确说明“这是分批局部提取”，则本批可以先输出局部候选，
+   最终是否满足跨 session 重复由后续合并阶段判断。
 3. 同一会话中的多个要求不能互相构成重复证据。
 4. 语义相似可以合并，但必须满足“目标相同 + 要求方向相同”。
 5. 不要因为用户在每次任务中都提出不同要求，就概括为模糊偏好。
@@ -258,6 +265,143 @@ STABLE_SELECTION_PROMPT = """
   ]
 }
 """
+
+
+MERGE_PARTIAL_FEATURES_PROMPT = """
+你是一个用户偏好特征合并器。输入是一组由不同批次局部提取出的候选特征。
+请把语义相同、目标相同或父子包含的候选特征合并为最终特征。
+
+【合并规则】
+1. 合并同义表达，例如“语气正式一点”和“用词书面化”可合并。
+2. 合并父子包含关系，例如“包含截止时间字段”可并入“包含负责人、风险等级和截止时间”。
+3. 合并后 evidence 要保留所有关键证据，可去重，但不要编造不存在的证据。
+4. 不要输出过于宽泛、不可执行的特征。
+5. repeat_patterns / stable_selections 最终应有至少 2 个不同 session 的证据。
+6. corrections 中跨 session 重复的修正规则可作为稳定规则；单次修正只能保留为“低置信度候选：...”。
+7. 若没有可保留的特征，返回空数组。
+
+【输出要求】
+只返回 JSON，不要解释，不要 Markdown。
+输出 key 必须与输入要求一致。
+"""
+
+
+def _chunk_list(items: List[str], chunk_size: int) -> List[List[str]]:
+    """按固定条数切分输入，避免单次 LLM 请求过长。"""
+    if chunk_size <= 0:
+        return [items]
+    return [items[i:i + chunk_size] for i in range(0, len(items), chunk_size)]
+
+
+def _call_feature_llm(
+    llm: LLMClient,
+    system_prompt: str,
+    user_prompt: str,
+    output_key: str,
+    log_label: str,
+) -> List[FeatureItem]:
+    """调用 LLM 并读取指定 key 下的 FeatureItem 列表。"""
+    model = llm.get_pipeline_model("feature_extractor")
+    try:
+        raw = llm.chat_json(system_prompt, user_prompt, model=model, temperature=0.2)
+        return [_safe_feature(item) for item in raw.get(output_key, [])]
+    except Exception as e:
+        logger.warning(f"{log_label}失败: {e}")
+        return []
+
+
+def _format_partial_features(features: List[FeatureItem]) -> str:
+    """将局部特征压缩为合并阶段输入。"""
+    rows = []
+    for i, f in enumerate(features, 1):
+        rows.append(
+            f"{i}. description: {f.description}\n"
+            f"   evidence: {f.evidence}"
+        )
+    return "\n".join(rows)
+
+
+def _merge_partial_features(
+    partial_features: List[FeatureItem],
+    output_key: str,
+    feature_label: str,
+    llm: LLMClient,
+) -> List[FeatureItem]:
+    """合并多批局部特征，形成最终特征列表。"""
+    if not partial_features:
+        return []
+
+    user_prompt = (
+        f"请合并以下 {len(partial_features)} 条「{feature_label}」局部候选特征。\n"
+        f"返回 JSON key 必须为 {output_key}。\n\n"
+        f"{_format_partial_features(partial_features)}"
+    )
+    return _call_feature_llm(
+        llm,
+        MERGE_PARTIAL_FEATURES_PROMPT,
+        user_prompt,
+        output_key,
+        f"{feature_label}跨批合并",
+    )
+
+
+def _extract_features_batched(
+    records: List[str],
+    system_prompt: str,
+    output_key: str,
+    feature_label: str,
+    prompt_header: str,
+    llm: LLMClient,
+    chunk_size: int,
+) -> List[FeatureItem]:
+    """
+    分批提取局部特征，再统一合并。
+
+    单批时保持原有行为；多批时局部阶段先保留候选，最终合并阶段再判断跨
+    session 重复、父子包含与低置信度规则。
+    """
+    if not records:
+        return []
+
+    chunks = _chunk_list(records, chunk_size)
+    if len(chunks) == 1:
+        user_prompt = prompt_header + "\n\n" + "\n".join(records)
+        return _call_feature_llm(
+            llm,
+            system_prompt,
+            user_prompt,
+            output_key,
+            feature_label,
+        )
+
+    logger.info(
+        f"{feature_label}输入共 {len(records)} 条，按每批 {chunk_size} 条切为 {len(chunks)} 批"
+    )
+
+    partial_features: List[FeatureItem] = []
+    local_hint = (
+        "注意：这是分批局部提取。本批只负责提取可执行的局部候选特征，"
+        "不需要在本批内完成最终跨 session 频次判断；最终会在跨批合并阶段统一去重、"
+        "合并和过滤。请仍然避免把当前任务材料误当成长期偏好。"
+    )
+    for idx, chunk in enumerate(chunks, 1):
+        user_prompt = (
+            f"{prompt_header}\n"
+            f"当前为第 {idx}/{len(chunks)} 批，共 {len(chunk)} 条。\n"
+            f"{local_hint}\n\n"
+            + "\n".join(chunk)
+        )
+        partial_features.extend(
+            _call_feature_llm(
+                llm,
+                system_prompt,
+                user_prompt,
+                output_key,
+                f"{feature_label}第{idx}批提取",
+            )
+        )
+
+    return _merge_partial_features(partial_features, output_key, feature_label, llm)
 
 
 
@@ -340,18 +484,15 @@ def extract_repeat_patterns(sessions: List[Session], llm: LLMClient) -> List[Fea
     if not refine_texts:
         return []
 
-    user_prompt = (
-        f"共 {len(refine_texts)} 条纯 REFINE 记录，请分析重复模式：\n\n"
-        + "\n".join(refine_texts)
+    return _extract_features_batched(
+        records=refine_texts,
+        system_prompt=REPEAT_PATTERN_PROMPT,
+        output_key="repeat_patterns",
+        feature_label="重复模式",
+        prompt_header=f"共 {len(refine_texts)} 条纯 REFINE 记录，请分析重复模式：",
+        llm=llm,
+        chunk_size=DEFAULT_FEATURE_CHUNK_SIZE,
     )
-
-    model = llm.get_pipeline_model("feature_extractor")
-    try:
-        raw = llm.chat_json(REPEAT_PATTERN_PROMPT, user_prompt, model=model, temperature=0.2)
-        return [_safe_feature(item) for item in raw.get("repeat_patterns", [])]
-    except Exception as e:
-        logger.warning(f"重复模式提取失败: {e}")
-        return []
 
 
 def extract_corrections(sessions: List[Session], llm: LLMClient) -> List[FeatureItem]:
@@ -367,18 +508,15 @@ def extract_corrections(sessions: List[Session], llm: LLMClient) -> List[Feature
     if not correct_texts:
         return []
 
-    user_prompt = (
-        f"共 {len(correct_texts)} 条 CORRECT 记录，请分析纠正规则：\n\n"
-        + "\n".join(correct_texts)
+    return _extract_features_batched(
+        records=correct_texts,
+        system_prompt=CORRECTION_PROMPT,
+        output_key="corrections",
+        feature_label="修正模式",
+        prompt_header=f"共 {len(correct_texts)} 条 CORRECT 记录，请分析纠正规则：",
+        llm=llm,
+        chunk_size=CORRECTION_FEATURE_CHUNK_SIZE,
     )
-
-    model = llm.get_pipeline_model("feature_extractor")
-    try:
-        raw = llm.chat_json(CORRECTION_PROMPT, user_prompt, model=model, temperature=0.2)
-        return [_safe_feature(item) for item in raw.get("corrections", [])]
-    except Exception as e:
-        logger.warning(f"修正提取失败: {e}")
-        return []
 
 
 def extract_stable_selections(sessions: List[Session], llm: LLMClient) -> List[FeatureItem]:
@@ -403,18 +541,18 @@ def extract_stable_selections(sessions: List[Session], llm: LLMClient) -> List[F
     if not stable_texts:
         return []
 
-    user_prompt = (
-        f"共 {len(stable_texts)} 条 INITIATE+REFINE 记录（用户发起任务时自带要求），请分析稳定偏好：\n\n"
-        + "\n".join(stable_texts)
+    return _extract_features_batched(
+        records=stable_texts,
+        system_prompt=STABLE_SELECTION_PROMPT,
+        output_key="stable_selections",
+        feature_label="稳定选择",
+        prompt_header=(
+            f"共 {len(stable_texts)} 条 INITIATE+REFINE 记录"
+            "（用户发起任务时自带要求），请分析稳定偏好："
+        ),
+        llm=llm,
+        chunk_size=DEFAULT_FEATURE_CHUNK_SIZE,
     )
-
-    model = llm.get_pipeline_model("feature_extractor")
-    try:
-        raw = llm.chat_json(STABLE_SELECTION_PROMPT, user_prompt, model=model, temperature=0.2)
-        return [_safe_feature(item) for item in raw.get("stable_selections", [])]
-    except Exception as e:
-        logger.warning(f"稳定偏好提取失败: {e}")
-        return []
 
 
 def extract_abnormal_deviations(sessions: List[Session], llm: LLMClient = None) -> List[AbnormalDeviation]:

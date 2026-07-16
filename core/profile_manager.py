@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -34,9 +35,10 @@ def _profile_dir(llm: LLMClient) -> str:
     return base
 
 
-def _profile_filename(profile: str, profile_name: str) -> str:
+def _profile_filename(user_id: str, profile: str, profile_name: str) -> str:
+    safe_user_id = re.sub(r'[\\/:*?"<>|]', "_", user_id)
     safe_name = re.sub(r'[\\/:*?"<>|]', "_", profile_name)
-    return f"{profile}_{safe_name}"
+    return f"{safe_user_id}_{profile}_{safe_name}"
 
 
 def _parse_markdown(content: str) -> dict:
@@ -88,7 +90,7 @@ def load_profile(user_id: str, profile: str, profile_name: str, llm: LLMClient =
     """从 Markdown 便签加载单个 Profile，不存在则返回空维度"""
     if llm is None:
         llm = LLMClient.get_instance()
-    stem = _profile_filename(profile, profile_name)
+    stem = _profile_filename(user_id, profile, profile_name)
     md_path = os.path.join(_profile_dir(llm), f"{stem}.md")
 
     if os.path.exists(md_path):
@@ -103,10 +105,16 @@ def save_profile(user_id: str, profile: str, profile_name: str,
     """保存单个 Profile 的 Markdown 便签"""
     if llm is None:
         llm = LLMClient.get_instance()
-    stem = _profile_filename(profile, profile_name)
+    stem = _profile_filename(user_id, profile, profile_name)
     md_path = os.path.join(_profile_dir(llm), f"{stem}.md")
 
     md_content = dimensions.to_markdown(profile_name)
+    # 常规维度写回不能覆盖此前由 PROVIDE_INFO 沉淀的场景记忆。
+    if os.path.exists(md_path):
+        with open(md_path, "r", encoding="utf-8") as f:
+            scene_memory = _parse_scene_memory(f.read())
+        if scene_memory:
+            md_content = _update_scene_memory_yaml(md_content, scene_memory)
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
     logger.info(f"Profile 已保存至: {md_path}")
@@ -129,7 +137,8 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
 
     options_map = pending_data.get("options_map", {})
 
-    if "都不要" in user_reply or "不要" in user_reply:
+    normalized_reply = user_reply.strip()
+    if normalized_reply in {"都不要", "不要"}:
         os.remove(pending_file)
         return "好的，已经取消这些习惯记录。"
 
@@ -141,10 +150,12 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
     created_sub_profiles = []
     updated_memories = set()
 
+    applied_indices = set()
     for idx in selected_indices:
         if idx not in options_map:
             continue
         task = options_map[idx]
+        applied_indices.add(idx)
         profile = task["profile"]
         profile_name = task["profile_name"]
 
@@ -154,13 +165,17 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
             parent_id = task["parent_profile_id"]
             condition = task.get("sub_profile_condition", "")
             candidate_rule = task.get("candidate_rule", "")
-            slug = re.sub(r'[\s]+', '_', condition.strip())
+            sub_name_source = task.get("sub_profile_name") or condition
+            slug = re.sub(r'[\s]+', '_', sub_name_source.strip())
             slug = re.sub(r'[\\/:*?"<>|]', '', slug)
             sub_name = f"{parent_id}_{slug}" if slug else f"{parent_id}_sub"
 
             sub_dims = ProfileDimensions()
             sub_dims.applicable_scenario = (
-                f"父场景: {parent_id}\n触发条件: {condition}\n规则: {candidate_rule}"
+                f"父 Profile: {parent_id}\n"
+                f"子 Profile: {task.get('sub_profile_name', sub_name)}\n"
+                f"触发条件: {condition}\n"
+                f"适用说明: {candidate_rule}"
             )
             save_profile(user_id, parent_id, sub_name, sub_dims, llm)
             created_sub_profiles.append(sub_name)
@@ -170,7 +185,7 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
             candidate_rule = task.get("candidate_rule", "")
             mem_field = task.get("memory_field", "")
             yaml_key = mem_field if mem_field else "recent_fact"
-            stem = _profile_filename(profile, profile_name)
+            stem = _profile_filename(user_id, profile, profile_name)
             md_path = os.path.join(_profile_dir(llm), f"{stem}.md")
             if os.path.exists(md_path):
                 with open(md_path, "r", encoding="utf-8") as f:
@@ -210,7 +225,20 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
     if not parts:
         return "回复的序号无效哦，请重新核对。"
 
-    os.remove(pending_file)
+    # 只移除已确认的序号，其他 Profile 或未选择规则继续保留待确认状态。
+    remaining_options = {
+        idx: task for idx, task in options_map.items()
+        if idx not in applied_indices
+    }
+    if remaining_options:
+        from .notification import _notification_from_options_map
+        pending_data["timestamp"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        pending_data["options_map"] = remaining_options
+        pending_data["notification_text"] = _notification_from_options_map(remaining_options).to_text()
+        with open(pending_file, "w", encoding="utf-8") as f:
+            json.dump(pending_data, f, ensure_ascii=False, indent=2)
+    else:
+        os.remove(pending_file)
     msg = "好的，" + "；".join(parts) + "。"
     logger.info(f"用户 [{user_id}] 的 Profile 已处理: {msg}")
     return msg

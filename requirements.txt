@@ -1,0 +1,6 @@
+# Python: tested with 3.8.20 in the local xfusion conda environment.
+#
+# Runtime dependencies for the Profile learning pipeline.
+
+openai==1.57.4
+PyYAML==6.0.2

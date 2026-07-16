@@ -30,7 +30,12 @@ class LLMClient:
         os.environ.setdefault("NO_PROXY", api_host)
         os.environ.setdefault("no_proxy", api_host)
         self.timeout = llm_cfg.get("timeout", 60)
-        api_key = os.getenv("DEEPSEEK_API_KEY") or llm_cfg.get("api_key", "")
+        api_key_env = llm_cfg.get("api_key_env", "DEEPSEEK_API_KEY")
+        api_key = os.getenv(api_key_env, "").strip()
+        if not api_key:
+            raise RuntimeError(
+                f"未设置环境变量 {api_key_env}，无法初始化 LLMClient。"
+            )
         self.client = OpenAI(
             api_key=api_key,
             base_url=llm_cfg["base_url"],
@@ -52,6 +57,10 @@ class LLMClient:
 
     def get_pipeline_model(self, stage: str) -> str:
         return self.config.get("pipeline", {}).get("models", {}).get(stage, self.default_model)
+
+    def get_pipeline_setting(self, key: str, default=None):
+        """读取 pipeline 下的非模型配置项。"""
+        return self.config.get("pipeline", {}).get(key, default)
 
     def get_storage_config(self) -> dict:
         return self.config.get("storage", {})

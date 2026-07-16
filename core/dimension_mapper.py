@@ -16,6 +16,7 @@ from typing import List, Dict, Optional
 
 from .llm_client import LLMClient
 from .profile_manager import load_profile
+from .profile_governance import split_governed_candidate_rules
 from models.dialogue import Session
 from models.profile import (
     ExtractedFeatures,
@@ -342,6 +343,7 @@ def map_to_candidate_rules(
         '      "evidence_turn_indices": [1, 4, 7],\n'
         '      "need_user_confirmation": true,\n'
         '      "parent_profile_id": "",\n'
+        '      "sub_profile_name": "",\n'
         '      "sub_profile_condition": "",\n'
         '      "memory_field": ""\n'
         '    }\n'
@@ -352,19 +354,18 @@ def map_to_candidate_rules(
         "只描述确定的规则，不要写「可能」「也许」。\n"
         "2. target_dimension: 必须是八大维度的英文 key 之一。\n"
         "   - repeat_patterns / corrections / stable_selections → 映射到前 7 个维度\n"
-        "   - abnormal_deviations → 可映射到前 7 个维度，且需要填写 parent_profile_id、sub_profile_condition\n"
+        "   - abnormal_deviations 只是会话级统计异常信号，本阶段不要基于它生成 candidate_rule，"
+        "也不要填写 parent_profile_id、sub_profile_name、sub_profile_condition；"
+        "子 Profile 创建由下游孵化模块基于异常会话关键轮次单独判断。\n"
         "   - memory_candidates → target_dimension 设为 \"scene_memory\"\n"
-        "3. evidence_turn_indices: 整数数组。scene_memory 的条目可以为空数组 []。\n"
-        "4. parent_profile_id: 仅 abnormal_deviations 来源的规则需要填写（= 当前 profile_name）。"
-        "填写后 target_dimension 应为空字符串（因为创建的是新 Profile 文件而非更新某个维度）。"
-        "其他来源留空字符串。\n"
-        "5. sub_profile_condition: 仅 abnormal_deviations 来源的规则需要填写，"
-        "简短中文描述触发子场景的条件（如「给老板看」「涉及定价」）。其他来源留空字符串。\n"
-        "6. memory_field: 仅 scene_memory 维度的规则需要填写，"
+        "3. evidence_turn_indices: 整数数组。每条规则（包括 scene_memory）都必须引用"
+        "至少一个支撑它的对话轮次；scene_memory 必须引用 PROVIDE_INFO 轮次。\n"
+        "4. parent_profile_id / sub_profile_name / sub_profile_condition: 本阶段均留空字符串。\n"
+        "5. memory_field: 仅 scene_memory 维度的规则需要填写，"
         "英文 snake_case YAML 键名（如 employee_id、default_project）。"
         "从对应 memory_candidate 的 fact 中提炼键名。其他来源留空字符串。\n"
-        "7. need_user_confirmation: 始终为 true。\n"
-        "8. 不要为没有支撑证据的类别强行编造。candidate_rules 可以为空数组。"
+        "6. need_user_confirmation: 始终为 true。\n"
+        "7. 不要为没有支撑证据的类别强行编造。candidate_rules 可以为空数组。"
     )
     user_prompt = (
         f"当前业务 Profile：{profile_name}\n"
@@ -391,6 +392,7 @@ def map_to_candidate_rules(
         indices = rr.get("evidence_turn_indices", [])
         need_confirm = rr.get("need_user_confirmation", True)
         parent_id = rr.get("parent_profile_id", "")
+        sub_name = rr.get("sub_profile_name", "")
         sub_condition = rr.get("sub_profile_condition", "")
         mem_field = rr.get("memory_field", "")
 
@@ -426,6 +428,7 @@ def map_to_candidate_rules(
             evidence=evidence,
             need_user_confirmation=bool(need_confirm),
             parent_profile_id=parent_id,
+            sub_profile_name=sub_name,
             sub_profile_condition=sub_condition,
             memory_field=mem_field,
         ))
@@ -520,8 +523,8 @@ def run_dimension_mapper(
     logger.info(f"========== 开始映射用户 [{user_id}] 的 Profile 维度 (v2) ==========")
 
     for dp in draft_profiles:
-        sessions = profile_sessions.get(dp.profile_name, [])
-        mc_list = memory_candidates.get(dp.profile_name, [])
+        sessions = profile_sessions.get(dp.profile, [])
+        mc_list = memory_candidates.get(dp.profile, [])
         if not sessions:
             logger.warning(f"Profile [{dp.profile_name}] 无 session 数据，跳过维度映射")
             dp.candidate_rules = []
@@ -534,6 +537,8 @@ def run_dimension_mapper(
             user_id, dp.profile, dp.profile_name, dp.candidate_rules, llm
         )
 
+    draft_profiles = split_governed_candidate_rules(user_id, draft_profiles, llm)
+
     # ── 保存结果 ──
     storage = llm.get_storage_config()
     data_dir = storage.get("data_dir", "./data_cache")
@@ -544,13 +549,27 @@ def run_dimension_mapper(
         for rule in dp.candidate_rules:
             all_rules.append(rule.to_dict())
 
+    file_path = os.path.join(data_dir, f"candidate_rules_{user_id}.json")
+    existing_rules = []
+    if os.path.exists(file_path):
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                existing_rules = json.load(f).get("candidate_rules", [])
+        except (OSError, json.JSONDecodeError) as e:
+            logger.warning(f"读取既有候选规则失败，将仅保存本次结果: {e}")
+
+    # 多个业务 Profile 顺序运行时保留其他 Profile 的候选；当前 Profile
+    # 用本次结果替换，避免同一场景重复累积。
+    updated_profile_ids = {dp.profile_name for dp in draft_profiles}
+    merged_rules = [
+        rule for rule in existing_rules
+        if rule.get("profile_id") not in updated_profile_ids
+    ] + all_rules
     export_data = {
         "user_id": user_id,
-        "candidate_rules": all_rules,
+        "candidate_rules": merged_rules,
         "status": "awaiting_user_confirmation",
     }
-
-    file_path = os.path.join(data_dir, f"candidate_rules_{user_id}.json")
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(export_data, f, ensure_ascii=False, indent=2)
 

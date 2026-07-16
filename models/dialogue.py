@@ -16,8 +16,7 @@ class DialogueTurn:
        CONTROL 是排他型流程控制标签，通常不与其他标签组合。
     """
     previous_turns_summary: List[dict] = field(default_factory=list)
-    """前两轮对话摘要，每轮为 {"role": "user"|"assistant", "summary": "..."}
-       首轮为空列表，每个非首轮 turn 在分类前由 LLM 生成填充。
+    """兼容旧数据的前文摘要字段；当前分类流程不再额外调用 LLM 填充。
     """
 
 

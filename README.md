@@ -62,6 +62,9 @@ pip install openai pyyaml
 # Windows PowerShell
 $env:DEEPSEEK_API_KEY="your_api_key"
 
+# 持久化到当前 Windows 用户（执行后请重新打开终端）
+setx DEEPSEEK_API_KEY "your_api_key"
+
 # macOS / Linux
 export DEEPSEEK_API_KEY="your_api_key"
 ```

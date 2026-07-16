@@ -23,6 +23,7 @@ from core.dialogue_act_classifier import run_classifier
 from core.feature_extractor import run_feature_extractor
 from core.memory_extractor import run_memory_extraction
 from core.dimension_mapper import run_dimension_mapper
+from core.profile_incubator import incubate_sub_profile_candidates
 from core.notification import run_notification
 from models.dialogue import Session, DialogueTurn
 from jsonl_to_dialogues import run_conversion
@@ -188,12 +189,6 @@ def run_pipeline(
     # ── 阶段2: 特征提取 ──
     logger.info("[阶段2/5] 特征提取（按 act 分组）...")
     draft_profiles = run_feature_extractor(user_id, profile_groups, llm)
-    # 过滤掉没有提取到任何特征的 Profile
-    active_profiles = [dp for dp in draft_profiles if not dp.raw_features.is_empty()]
-    if not active_profiles:
-        logger.info(f"用户 [{user_id}] Profile [{profile_name}] 未提取到有效特征，流水线终止")
-        return None
-    logger.info(f"[阶段2/5] 完成，{len(active_profiles)} 个 Profile 有有效特征")
 
     # ── 阶段3: Memory 候选提取 ──
     logger.info("[阶段3/5] Memory 候选提取（从 PROVIDE_INFO 轮次）...")
@@ -201,10 +196,26 @@ def run_pipeline(
     total_memory = sum(len(v) for v in memory_candidates.values())
     logger.info(f"[阶段3/5] 完成，共 {total_memory} 个候选")
 
+    # PROVIDE_INFO 是独立的长期事实来源；即使行为特征为空，也应进入
+    # 维度映射并生成 scene_memory 候选。
+    active_profiles = [
+        dp for dp in draft_profiles
+        if not dp.raw_features.is_empty() or memory_candidates.get(dp.profile, [])
+    ]
+    if not active_profiles:
+        logger.info(f"用户 [{user_id}] Profile [{profile_name}] 未提取到有效特征或 Memory，流水线终止")
+        return None
+    logger.info(f"[阶段2-3/5] 完成，{len(active_profiles)} 个 Profile 有有效特征或 Memory")
+
     # ── 阶段4: 维度映射 ──
     logger.info("[阶段4/5] 维度映射...")
     draft_profiles = run_dimension_mapper(user_id, active_profiles, profile_groups, memory_candidates, llm)
     logger.info("[阶段4/5] 完成")
+
+    # ── 阶段4.5: 子 Profile 孵化 ──
+    logger.info("[阶段4.5/5] 子 Profile 孵化...")
+    draft_profiles = incubate_sub_profile_candidates(user_id, draft_profiles, profile_groups, llm)
+    logger.info("[阶段4.5/5] 完成")
 
     # ── 阶段5: 确认提示生成 ──
     logger.info("[阶段5/5] 确认提示生成...")
