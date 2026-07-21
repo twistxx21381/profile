@@ -1,0 +1,63 @@
+﻿# ==========================================
+# 需求4 —— 业务场景配置层(SoP) 配置文件
+# ==========================================
+
+llm:
+  # 密钥仅从环境变量读取；请在系统中配置 DEEPSEEK_API_KEY。
+  api_key_env: "DEEPSEEK_API_KEY"
+  base_url: "https://api.deepseek.com"
+  default_model: "deepseek-v4-flash"
+  timeout: 60
+  max_retries: 5
+  retry_delay: 2
+
+profiles:
+  - id: "product_charter"
+    name: "product_charter"
+    desc: "产品立项 Charter 场景 — 编排市场洞察、竞争分析、财务预测、法务合规四个 Skill"
+  - id: "leave_request"
+    name: "leave_request"
+    desc: "处理员工日常请假流程，涉及事由、时间、交接人等"
+  - id: "financial_forecast"
+    name: "financial_forecast"
+    desc: "进行月度或季度财务数据预测，常涉及数据抓取和停顿确认"
+  - id: "meeting_notes"
+    name: "meeting_notes"
+    desc: "整理会议纪要，通常包含会议主题、讨论内容、决议和待办事项等"
+  - id: "weekly_report"
+    name: "weekly_report"
+    desc: "周报场景"
+  - id: "email_reply"
+    name: "email_reply"
+    desc: "邮件回复场景"
+  - id: "project_meeting_followup"
+    name: "project_meeting_followup"
+    desc: "项目例会跟进场景"
+
+storage:
+  data_dir: "./data_cache"
+  dialogue_dir: "./dialogues"
+  jsonl_input_dir: "../原始对话"
+  profile_dir: "~/.claude/profiles"
+
+pipeline:
+  sub_profile_batch_size: 8
+  models:
+    classifier: "deepseek-v4-flash"
+    feature_extractor: "deepseek-v4-flash"
+    dimension_mapper: "deepseek-v4-flash"
+    notification: "deepseek-v4-flash"
+
+confidence:
+  weights:
+    session: 0.25
+    evidence: 0.20
+    agreement: 0.15
+    explicit: 0.10
+    recency: 0.05
+    conflict: -0.15
+    routing_uncertainty: -0.10
+    user_confirmed: 0.30
+  thresholds:
+    high: 0.70
+    medium: 0.40
