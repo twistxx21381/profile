@@ -37,6 +37,19 @@ DEFAULT_FEATURE_CHUNK_SIZE = 20
 CORRECTION_FEATURE_CHUNK_SIZE = 15
 
 
+def _turn_evidence_text(turn, act: str) -> str:
+    """优先使用分类阶段保留的原文片段，兼容旧缓存时回退到整轮消息。"""
+    segments = getattr(turn, "segments", None) or []
+    evidence = [
+        str(item.get("text", "")).strip()
+        for item in segments
+        if isinstance(item, dict)
+        and act in (item.get("acts") or [])
+        and str(item.get("text", "")).strip()
+    ]
+    return "；".join(evidence) if evidence else turn.user_message
+
+
 # ── 安全构造器 ───────────────────────────────────────────────
 
 def _safe_feature(item: dict) -> FeatureItem:
@@ -478,7 +491,8 @@ def extract_repeat_patterns(sessions: List[Session], llm: LLMClient) -> List[Fea
         ]
         for t in refine_turns:
             refine_texts.append(
-                f"[{s.session_id}/{t.turn_id}] 用户修改要求: {t.user_message}"
+                f"[{s.session_id}/{t.turn_id}] 用户修改要求: "
+                f"{_turn_evidence_text(t, 'REFINE')}"
             )
 
     if not refine_texts:
@@ -502,7 +516,8 @@ def extract_corrections(sessions: List[Session], llm: LLMClient) -> List[Feature
         correct_turns = [t for t in s.turns if "CORRECT" in t.dialogue_acts]
         for t in correct_turns:
             correct_texts.append(
-                f"[{s.session_id}/{t.turn_id}] 用户纠正: {t.user_message}"
+                f"[{s.session_id}/{t.turn_id}] 用户纠正: "
+                f"{_turn_evidence_text(t, 'CORRECT')}"
             )
 
     if not correct_texts:
@@ -535,7 +550,8 @@ def extract_stable_selections(sessions: List[Session], llm: LLMClient) -> List[F
         ]
         for t in stable_turns:
             stable_texts.append(
-                f"[{s.session_id}/{t.turn_id}] ({'+'.join(t.dialogue_acts)}) 用户: {t.user_message}"
+                f"[{s.session_id}/{t.turn_id}] ({'+'.join(t.dialogue_acts)}) 用户: "
+                f"{_turn_evidence_text(t, 'REFINE')}"
             )
 
     if not stable_texts:

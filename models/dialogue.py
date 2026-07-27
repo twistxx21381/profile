@@ -15,7 +15,11 @@ class DialogueTurn:
        如 ["INITIATE", "REFINE"] 表示发起新请求同时带了细化要求。
        CONTROL 是排他型流程控制标签，通常不与其他标签组合。
     """
+    segments: List[dict] = field(default_factory=list)
+    """结构化分类片段：每项为 {text: 原文片段, acts: 六类标签列表}。"""
     previous_turns_summary: List[dict] = field(default_factory=list)
+    summary: str = ""
+    """当前轮次在助手回复已知时生成的通用摘要。"""
     """兼容旧数据的前文摘要字段；当前分类流程不再额外调用 LLM 填充。
     """
 

@@ -20,6 +20,7 @@ from typing import List, Optional
 
 from core.llm_client import LLMClient
 from core.dialogue_act_classifier import run_classifier
+from core.context_summary import prepare_session_summaries
 from core.feature_extractor import run_feature_extractor
 from core.memory_extractor import run_memory_extraction
 from core.dimension_mapper import run_dimension_mapper
@@ -63,6 +64,8 @@ def _sessions_from_json(data: dict) -> List[Session]:
                     user_message=t.get("user_message", ""),
                     assistant_context=t.get("assistant_context", ""),
                     dialogue_acts=_normalize_acts(t.get("dialogue_acts", [])),
+                    segments=t.get("segments", []),
+                    summary=t.get("summary", ""),
                     previous_turns_summary=t.get("previous_turns_summary", []),
                 ))
         # 旧格式兼容：从 messages 构建 turns
@@ -91,6 +94,39 @@ def _sessions_from_json(data: dict) -> List[Session]:
         ))
 
     return sessions
+
+
+def _write_context_summaries(data: dict, sessions: List[Session], file_path: str) -> None:
+    """将摘要和前两轮摘要输入写回对话中间文件。"""
+    session_map = {s.session_id: s for s in sessions}
+    for session_data in data.get("sessions", []):
+        session = session_map.get(session_data.get("session_id", ""))
+        if not session or not isinstance(session_data.get("turns"), list):
+            continue
+        turn_map = {t.turn_id: t for t in session.turns}
+        for turn_data in session_data["turns"]:
+            turn = turn_map.get(turn_data.get("turn_id", ""))
+            if not turn:
+                continue
+            turn_data["summary"] = turn.summary
+            turn_data["previous_turns_summary"] = turn.previous_turns_summary
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    logger.info(f"对话摘要已写回中间文件: {file_path}")
+
+
+def _prepare_dialogue_file_summaries(
+    data: dict,
+    sessions: List[Session],
+    dialogue_file: str,
+    llm: LLMClient,
+) -> None:
+    """对话结构化完成后立即生成摘要并写回中间文件。"""
+    model = llm.get_pipeline_model("classifier")
+    for session in sessions:
+        prepare_session_summaries(session, llm, model)
+    _write_context_summaries(data, sessions, dialogue_file)
 
 
 def _save_classified_acts(user_id: str, profile_name: str, sessions: List[Session],
@@ -124,6 +160,8 @@ def _save_classified_acts(user_id: str, profile_name: str, sessions: List[Sessio
             turn_list.append({
                 "turn_id": t.turn_id,
                 "dialogue_acts": t.dialogue_acts,
+                "segments": t.segments,
+                "summary": t.summary,
                 "user_message": t.user_message,
                 "assistant_context": t.assistant_context,
                 "previous_turns_summary": t.previous_turns_summary,
@@ -173,6 +211,13 @@ def run_pipeline(
 
     profile_groups = {profile_name: sessions}
     logger.info(f"共 {len(sessions)} 个会话，Profile: {profile_name}")
+
+    # 阶段0：先准备前两轮摘要，分类器只读取已生成的摘要。
+    logger.info("[阶段0/5] 检查前两轮对话摘要...")
+    summary_model = llm.get_pipeline_model("classifier")
+    for session in sessions:
+        prepare_session_summaries(session, llm, summary_model)
+    logger.info("[阶段0/5] 对话摘要检查完成")
 
     # ── 阶段1: 对话行为分类 ──
     logger.info("[阶段1/5] 对话行为分类...")
@@ -341,6 +386,12 @@ def _run_pipeline_for_dialogue_files(dialogue_files: List[str], config_path: str
             logger.info(f"处理文件: {os.path.basename(dialogue_file)} "
                         f"(user={file_user_id}, profile={file_profile}, "
                         f"sessions={len(sessions)})")
+
+            # 先完成“对话结构化 → 摘要生成 → 中间文件保存”，再进入分类。
+            summary_llm = LLMClient.get_instance(config_path)
+            _prepare_dialogue_file_summaries(
+                data, sessions, dialogue_file, summary_llm
+            )
 
             pending = run_pipeline(file_user_id, file_profile, sessions, config_path)
             # 分类结果保存到 data_cache/，不修改源文件
