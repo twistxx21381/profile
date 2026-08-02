@@ -50,6 +50,10 @@ def _build_new_entries(draft_profiles: List[DraftProfile]) -> List[dict]:
                 "rule_index": rule_index,
                 "evidence": _evidence_text(rule),
             }
+            if rule.write_status != "new":
+                entry["write_status"] = rule.write_status
+            if rule.conflict_with:
+                entry["conflict_with"] = rule.conflict_with
             if rule.parent_profile_id:
                 entry["parent_profile_id"] = rule.parent_profile_id
             if rule.sub_profile_name:
@@ -58,6 +62,8 @@ def _build_new_entries(draft_profiles: List[DraftProfile]) -> List[dict]:
                 entry["sub_profile_condition"] = rule.sub_profile_condition
             if rule.memory_field:
                 entry["memory_field"] = rule.memory_field
+            if rule.skill_key:
+                entry["skill_key"] = rule.skill_key
             entries.append(entry)
     return entries
 
@@ -72,7 +78,15 @@ def _notification_from_options_map(options_map: Dict[str, dict]) -> Notification
                 f"{entry.get('sub_profile_condition') or entry.get('candidate_rule', '')}"
             )
         else:
-            description = entry.get("candidate_rule", "")
+            if entry.get("skill_key"):
+                description = f"新增未声明 Skill 依赖：{entry['skill_key']}"
+            else:
+                description = entry.get("candidate_rule", "")
+            if entry.get("write_status") == "conflict":
+                description = f"【可能与已有规则冲突】{description}"
+                conflicts = entry.get("conflict_with", [])
+                if conflicts:
+                    description += f"；已有规则：{'；'.join(conflicts)}"
         options.append(NotificationOption(
             id=int(raw_id) if str(raw_id).isdigit() else len(options) + 1,
             profile=entry.get("profile_name", entry.get("profile", "")),

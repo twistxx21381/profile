@@ -4,9 +4,8 @@
 支持四种运行模式:
   1. profile <name>  对指定 profile 执行流水线（如 profile meeting_notes）
   2. all             扫描 dialogues/ 目录，对所有 profile 执行流水线
-  3. batch           每日批处理（等同于 all）
-  4. reply <id>      用户回复确认提示，选择要记入 Profile 的特征
-  5. testdata [profile] [dir]  直接读取构造好的 *_dialogues.json，不执行 JSONL 转换
+  3. reply <id>      用户回复确认提示，选择要记入 Profile 的特征
+  4. testdata [profile] [dir]  直接读取构造好的 *_dialogues.json，不执行 JSONL 转换
 
 对话记录文件命名规范: {profile_name}_dialogues.json
   例如: dialogues/meeting_notes_dialogues.json
@@ -14,7 +13,6 @@
 使用示例:
   python main.py profile meeting_notes
   python main.py all
-  python main.py batch
   python main.py reply default
   python main.py testdata
   python main.py testdata meeting_notes
@@ -94,15 +92,6 @@ def cmd_testdata(profile_name: str = None, dialogue_dir: str = None, config_path
     print("=" * 60 + "\n")
 
 
-def cmd_batch(config_path: str = None):
-    """每日批处理（扫描所有 profile 文件）"""
-    from scheduler import run_daily_batch
-
-    print("\n执行每日批处理...\n")
-    result = run_daily_batch(config_path=config_path)
-    print(f"\n批处理结果: {json.dumps(result, ensure_ascii=False, indent=2)}")
-
-
 def cmd_reply(user_id: str, config_path: str = None):
     """用户回复确认提示，选择要记入 Profile 的特征"""
     from core.llm_client import LLMClient
@@ -140,12 +129,8 @@ def main():
 
     if command in ("profile", "user") and len(sys.argv) >= 3:
         cmd_profile(sys.argv[2], config_path)
-    elif command in ("all", "batch"):
-        # "all" 模式调用 pipeline 直接扫描；"batch" 走 scheduler（含结果持久化）
-        if command == "batch":
-            cmd_batch(config_path)
-        else:
-            cmd_all(config_path)
+    elif command == "all":
+        cmd_all(config_path)
     elif command == "testdata":
         profile_name = sys.argv[2] if len(sys.argv) >= 3 else None
         dialogue_dir = sys.argv[3] if len(sys.argv) >= 4 else None

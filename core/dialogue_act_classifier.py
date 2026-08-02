@@ -10,6 +10,7 @@ import logging
 from typing import Dict, List, Tuple
 
 from .llm_client import LLMClient
+from .prompt_common import COMMON_PROMPT_CONSTRAINTS
 from models.dialogue import Session, DialogueTurn
 
 logger = logging.getLogger("DialogueActClassifier")
@@ -24,7 +25,7 @@ ACT_ORDER = [
 ]
 VALID_ACTS = set(ACT_ORDER)
 
-CLASSIFICATION_SYSTEM_PROMPT = """
+CLASSIFICATION_SYSTEM_PROMPT = COMMON_PROMPT_CONSTRAINTS + """
 你是一个对话行为分类器。请将当前用户请求切分为若干个最小语义行为片段，
 并为每个片段分配一个或多个对话行为标签。
 
@@ -126,30 +127,42 @@ def _classify_single_turn(
         + _build_turn_input(t)
     )
 
-    try:
-        raw = llm.chat_json(
-            CLASSIFICATION_SYSTEM_PROMPT,
-            user_prompt,
-            model=model,
-            temperature=0.1,
-        )
-        segments = _validate_segments(raw.get("segments", []), t.user_message)
+    retries = max(1, int(llm.get_pipeline_setting("classifier_retries", 2)))
+    fallback_acts = []
+    for attempt in range(retries):
+        attempt_prompt = user_prompt
+        if attempt:
+            attempt_prompt += (
+                "\n\n上一次结果缺少有效 segments。请必须返回 segments，"
+                "其中 text 必须是用户原文连续片段，且每个片段必须带 acts。"
+            )
+        try:
+            raw = llm.chat_json(
+                CLASSIFICATION_SYSTEM_PROMPT,
+                attempt_prompt,
+                model=model,
+                temperature=0.1,
+            )
+            segments = _validate_segments(raw.get("segments", []), t.user_message)
 
-        # 以片段标签为唯一事实来源，避免整体标签与片段标签不一致。
-        acts = _ordered_acts(
-            act for segment in segments for act in segment.get("acts", [])
-        )
-        if segments and acts:
-            return acts, segments
+            # 以片段标签为唯一事实来源，避免整体标签与片段标签不一致。
+            acts = _ordered_acts(
+                act for segment in segments for act in segment.get("acts", [])
+            )
+            if segments and acts:
+                return acts, segments
 
-        # 兼容模型只返回整体标签的旧响应，但不生成虚假的证据片段。
-        fallback_acts = _ordered_acts(raw.get("dialogue_acts", []))
-        if fallback_acts:
-            return fallback_acts, []
-    except Exception as e:
-        logger.warning(
-            f"LLM分类失败 (session={session_id}, turn={t.turn_id}): {e}"
-        )
+            fallback_acts = _ordered_acts(raw.get("dialogue_acts", []))
+        except Exception as e:
+            logger.warning(
+                f"LLM分类失败 (session={session_id}, turn={t.turn_id}, "
+                f"attempt={attempt + 1}/{retries}): {e}"
+            )
+
+    # 如果模型多次只返回整体标签，仍使用原文构造一个完整 Segment，
+    # 避免后续特征提取因缺少 Segment 而完全跳过。
+    if fallback_acts:
+        return fallback_acts, [{"text": t.user_message, "acts": fallback_acts}]
 
     return _fallback_result(t)
 

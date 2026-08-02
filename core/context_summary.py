@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 
 from .llm_client import LLMClient
+from .prompt_common import COMMON_PROMPT_CONSTRAINTS
 from models.dialogue import Session
 
 logger = logging.getLogger("ContextSummary")
 
-SUMMARY_SYSTEM_PROMPT = """
+SUMMARY_SYSTEM_PROMPT = COMMON_PROMPT_CONSTRAINTS + """
 你负责生成对话轮次摘要，供后续对话行为分类使用。
 
 要求：
@@ -17,7 +18,9 @@ SUMMARY_SYSTEM_PROMPT = """
 2. 不要加入推测、评价或模型没有表达的内容；
 3. 不要绑定具体业务领域字段；
 4. 摘要使用简洁中文，一轮只返回一个 summary 字符串；
-5. 只返回 JSON，不要返回解释或 Markdown。
+5. 区分用户明确表达的内容与助手的推测；助手的建议、未确认方案不当作用户要求；
+6. 当前任务中的临时实体、数字、时间和一次性安排不要概括为长期偏好；
+7. 只返回 JSON，不要返回解释或 Markdown。
 
 输出格式：
 {"summary": "……"}

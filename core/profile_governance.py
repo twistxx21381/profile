@@ -172,6 +172,11 @@ def split_governed_candidate_rules(
     if llm is None:
         llm = LLMClient.get_instance()
 
+    # 候选规则在用户确认前不计入 Profile 治理上限。
+    # 真正写回时由 profile_manager 根据当前 Profile 的实时规则数量执行限制。
+    logger.info("跳过确认前的维度数量截断，候选规则全部交给用户确认")
+    return draft_profiles
+
     report_items: List[dict] = []
 
     for draft in draft_profiles:
