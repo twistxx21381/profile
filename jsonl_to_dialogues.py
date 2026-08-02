@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-将 ~/.claude/projects/ 下的 JSONL 会话记录转换为流水线可用的对话格式。
+将 agent-profile 导出的原始会话记录转换为流水线可用的对话格式。
 
-源格式：逐行 JSONL 事件流（包含 user/assistant/attachment/snapshot 等事件）
+源格式：agent-profile chat_messages / 会话历史导出的 JSONL 或 JSON
 目标格式：按 session 分组的交互轮次（turn）结构，每条 user 消息与上一条 assistant
           回复配成一轮。
 
@@ -14,40 +14,189 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 from collections import OrderedDict
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 SCRIPT_DIR = Path(__file__).parent.resolve()
 DEFAULT_OUTPUT_DIR = SCRIPT_DIR / "dialogues"
 
 
+def _message(event: dict) -> dict:
+    msg = event.get("message")
+    return msg if isinstance(msg, dict) else event
+
+
+def _role(event: dict) -> str:
+    msg = _message(event)
+    role = msg.get("role") or event.get("role") or event.get("type") or ""
+    return str(role)
+
+
+def _metadata(event: dict) -> dict:
+    for key in ("extra_metadata", "metadata"):
+        value = event.get(key)
+        if isinstance(value, dict):
+            return value
+    msg = event.get("message")
+    if isinstance(msg, dict):
+        for key in ("extra_metadata", "metadata"):
+            value = msg.get(key)
+            if isinstance(value, dict):
+                return value
+    return {}
+
+
+def _raw_content(event: dict) -> Any:
+    msg = _message(event)
+    return msg.get("content", event.get("content", ""))
+
+
+def _iter_blocks(event: dict) -> list[Any]:
+    content = _raw_content(event)
+    if isinstance(content, list):
+        return content
+    return [content]
+
+
+def _extract_content_text(event: dict) -> str:
+    content = _raw_content(event)
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+
+    texts = []
+    for block in content:
+        if isinstance(block, str):
+            texts.append(block)
+        elif isinstance(block, dict):
+            if block.get("type") in {"text", "thinking"}:
+                text = block.get("text") or block.get("content") or ""
+                if text:
+                    texts.append(str(text))
+    return "\n".join(texts)
+
+
+def _llm_context_content(event: dict) -> str:
+    """Mirror agent-profile get_message_content_for_llm for exported records."""
+    metadata = _metadata(event)
+    context = metadata.get("llm_context_content")
+    if isinstance(context, str) and context.strip():
+        return context
+
+    summary = metadata.get("summary")
+    if isinstance(summary, str) and summary.strip():
+        original_length = metadata.get("original_length")
+        try:
+            original_len = int(original_length or len(_extract_content_text(event)))
+        except (TypeError, ValueError):
+            original_len = len(_extract_content_text(event))
+        return (
+            "[系统提示：用户发送了一条超长输入。为避免超过模型上下文窗口，"
+            "系统已将原文分块压缩为以下摘要。请把该摘要视为用户原始输入的内容，"
+            "不要要求用户重复粘贴原文。]\n\n"
+            f"原文长度：{original_len} 字符\n\n"
+            f"{summary}"
+        )
+
+    return _extract_content_text(event)
+
+
+def _loads_json_dict(value: Any) -> dict:
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            data = json.loads(value)
+        except json.JSONDecodeError:
+            return {}
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
+def _tool_call_data(event: dict) -> dict:
+    data = _loads_json_dict(_raw_content(event))
+    if data:
+        return data
+    msg = _message(event)
+    return {
+        "name": event.get("toolName") or event.get("tool_name") or msg.get("toolName") or msg.get("tool_name"),
+        "args": event.get("toolArgs") or event.get("tool_args") or msg.get("toolArgs") or msg.get("tool_args"),
+        "status": event.get("toolStatus") or event.get("tool_status") or msg.get("toolStatus") or msg.get("tool_status"),
+        "result": event.get("toolResult") or event.get("tool_result") or msg.get("toolResult") or msg.get("tool_result"),
+        "direct_display": event.get("directDisplay") or event.get("direct_display") or msg.get("directDisplay") or msg.get("direct_display"),
+    }
+
+
+def _compact_json(value: Any, max_chars: int = 1200) -> str:
+    if value in (None, ""):
+        return ""
+    if isinstance(value, str):
+        text = value
+    else:
+        text = json.dumps(value, ensure_ascii=False, default=str)
+    return text if len(text) <= max_chars else text[:max_chars] + "...[truncated]"
+
+
+def _tool_call_context(event: dict) -> str:
+    data = _tool_call_data(event)
+    name = str(data.get("name") or "").strip()
+    if not name:
+        return _extract_content_text(event)
+
+    parts = [f"工具调用: {name}"]
+    args = _compact_json(data.get("args"))
+    if args:
+        parts.append(f"参数: {args}")
+    status = data.get("status")
+    if status:
+        parts.append(f"状态: {status}")
+    result = _compact_json(data.get("result"), max_chars=1500)
+    if result:
+        parts.append(f"结果: {result}")
+    display = data.get("direct_display")
+    if isinstance(display, dict) and display.get("content"):
+        parts.append(f"展示内容: {_compact_json(display.get('content'), max_chars=1500)}")
+    return "\n".join(parts)
+
+
+def _profile_signal(event: dict) -> Optional[str]:
+    for key in ("profile_name", "profile"):
+        value = event.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+
+    metadata = _metadata(event)
+    notice = metadata.get("profile_notice")
+    if isinstance(notice, dict):
+        name = notice.get("profile_name") or notice.get("name") or notice.get("profile")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+
+    direct_notice = event.get("profile_notice")
+    if isinstance(direct_notice, dict):
+        name = direct_notice.get("profile_name") or direct_notice.get("name") or direct_notice.get("profile")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    return None
+
+
 def is_real_user_message(event: dict) -> bool:
-    """判断是否为真正的用户输入消息（排除 tool_result、meta、skill 注入等）。"""
-    if event.get("type") != "user":
-        return False
+    """判断是否为 agent-profile 中真正的用户输入消息。"""
     if event.get("isMeta"):
         return False
-    if "promptId" not in event:
+    if _role(event) != "user":
         return False
-    msg = event.get("message", {})
-    if msg.get("role") != "user":
+
+    text = _llm_context_content(event).strip()
+    if not text:
         return False
-    content = msg.get("content", [])
-    if isinstance(content, str):
-        return bool(content.strip())
-    if not isinstance(content, list):
-        return False
-    has_text = any(
-        isinstance(block, dict) and block.get("type") == "text"
-        for block in content
-    )
-    if not has_text:
-        return False
-    for block in content:
+    for block in _iter_blocks(event):
         if isinstance(block, dict) and block.get("type") == "text":
             if block.get("text", "").startswith("Base directory for this skill:"):
                 return False
@@ -56,54 +205,27 @@ def is_real_user_message(event: dict) -> bool:
 
 def is_assistant_text_message(event: dict) -> bool:
     """判断是否为有文本输出的 assistant 消息。"""
-    if event.get("type") != "assistant":
+    if _role(event) != "assistant":
         return False
-    msg = event.get("message", {})
-    if msg.get("role") != "assistant":
-        return False
-    content = msg.get("content", [])
-    if not isinstance(content, list):
-        return False
-    return any(
-        isinstance(block, dict) and block.get("type") == "text"
-        for block in content
-    )
+    return bool(_llm_context_content(event).strip())
+
+
+def is_tool_call_message(event: dict) -> bool:
+    """判断是否为 agent-profile 持久化的 tool_call 消息。"""
+    return _role(event) == "tool_call" and bool(_tool_call_context(event).strip())
 
 
 def extract_text_content(event: dict) -> str:
     """从消息事件中提取所有 text 类型的内容，拼接为一个字符串。"""
-    msg = event.get("message", {})
-    content = msg.get("content", [])
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    texts = []
-    for block in content:
-        if isinstance(block, str):
-            texts.append(block)
-        elif isinstance(block, dict) and block.get("type") == "text":
-            t = block.get("text", "")
-            if t:
-                texts.append(t)
-    return "\n".join(texts)
+    return _llm_context_content(event)
 
 
 def detect_profile(events: List[dict]) -> Optional[str]:
-    """从事件中检测第一个被 Read 的 Profile 文件名称。"""
+    """从 agent-profile 事件中检测第一个 profile 名称。"""
     for event in events:
-        if event.get("type") != "assistant":
-            continue
-        for block in event.get("message", {}).get("content", []):
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") == "tool_use" and block.get("name") == "Read":
-                fp = block.get("input", {}).get("file_path", "")
-                if "profiles" in fp and fp.endswith("_profile.md"):
-                    stem = Path(fp).stem
-                    if stem.endswith("_profile"):
-                        return stem[:-len("_profile")]
-                    return stem
+        profile = _profile_signal(event)
+        if profile:
+            return profile
     return None
 
 
@@ -115,64 +237,94 @@ def detect_skills(events: List[dict]) -> List[str]:
         if skill_name and skill_name not in found:
             found.append(skill_name)
 
-    # 来源 1: Skill 工具调用
+    # 来源 1: agent-profile Profile Gate 审计/通知里记录的 skill_keys
     for event in events:
-        if event.get("type") != "assistant":
-            continue
-        for block in event.get("message", {}).get("content", []):
-            if isinstance(block, str):
-                continue
-            if block.get("type") == "tool_use" and block.get("name") == "Skill":
-                add(block.get("input", {}).get("skill", ""))
+        metadata = _metadata(event)
+        candidates = []
+        notice = metadata.get("profile_notice")
+        if isinstance(notice, dict):
+            candidates.append(notice.get("skill_keys"))
+            candidates.append(notice.get("selected_skill_keys"))
+        candidates.append(event.get("skill_keys"))
+        candidates.append(event.get("selected_skill_keys"))
+        for value in candidates:
+            if isinstance(value, list):
+                for skill in value:
+                    add(str(skill))
+            elif isinstance(value, str):
+                add(value)
 
-    # 来源 2: skill-definitions 目录下 _skill.md 文件的 Read 调用
+    # 来源 2: agent-profile tool_call 中可能携带的 skill 字段
     for event in events:
-        if event.get("type") != "assistant":
+        if not is_tool_call_message(event):
             continue
-        for block in event.get("message", {}).get("content", []):
-            if isinstance(block, str):
-                continue
-            if block.get("type") == "tool_use" and block.get("name") == "Read":
-                fp = block.get("input", {}).get("file_path", "")
-                if "skill-definitions" in fp and fp.endswith("_skill.md"):
-                    stem = Path(fp).stem
-                    if stem.endswith("_skill"):
-                        add(stem[:-len("_skill")])
-                    else:
-                        add(stem)
+        data = _tool_call_data(event)
+        for value in (data.get("skill"), data.get("skill_key"), data.get("skill_name")):
+            if isinstance(value, str):
+                add(value)
+        args = data.get("args")
+        if isinstance(args, dict):
+            for key in ("skill", "skill_key", "skill_name"):
+                value = args.get(key)
+                if isinstance(value, str):
+                    add(value)
 
     return found
+
+
+def detect_system_session_id(events: List[dict]) -> Optional[str]:
+    """Read the stable session identifier supplied by the upstream system."""
+    keys = (
+        "session_id", "sessionId", "conversation_id", "conversationId",
+        "conversation_uuid", "conversationUuid", "chat_id", "chatId",
+    )
+    for event in events:
+        containers = [event, _metadata(event)]
+        message = event.get("message")
+        if isinstance(message, dict):
+            containers.extend([message, _metadata(message)])
+        for container in containers:
+            for key in keys:
+                value = container.get(key) if isinstance(container, dict) else None
+                if isinstance(value, (str, int)) and str(value).strip():
+                    return str(value).strip()
+    return None
+
+
+def stable_source_session_id(
+    conversation_file: Path,
+    events: List[dict],
+    segment_index: int = 0,
+) -> str:
+    """Return a stable ID, preferring the upstream system's session ID."""
+    system_id = detect_system_session_id(events)
+    if system_id:
+        base = system_id
+    else:
+        digest = hashlib.sha256(
+            f"{conversation_file.resolve()}|{len(events)}".encode("utf-8")
+        ).hexdigest()[:16]
+        base = f"{conversation_file.stem}-{digest}"
+    return base if segment_index == 0 else f"{base}:profile-{segment_index + 1}"
 
 
 def find_profile_boundaries(events: List[dict]) -> List[Tuple[str, int]]:
     """
     扫描事件列表，找到 Profile 切换边界。
 
-    1. 找到所有 Profile 文件的 Read 调用
-    2. 合并去重：同位置 + 同名去重；preamble 批量 Read 按间距 ≤10 分组合并
-    3. 从每个 Read 调用向前找最近的 user 消息作为分段起点
+    1. 找到所有 agent-profile 的 profile_notice / profile_name 信号
+    2. 合并去重：同位置 + 同名去重；批量 profile_notice 按间距 ≤10 分组合并
+    3. 从每个 profile 信号向前找最近的 user 消息作为分段起点
        （跳过 ≤4 字的追问回复如"没有""好的"）
 
     返回 [(profile_name, split_start_index), ...]。
     """
-    # Step 1: 找到所有 profile Read 事件
+    # Step 1: 找到所有 profile 信号
     profile_signals = []
     for i, event in enumerate(events):
-        if event.get("type") != "assistant":
-            continue
-        for block in event.get("message", {}).get("content", []):
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") == "tool_use" and block.get("name") == "Read":
-                fp = block.get("input", {}).get("file_path", "")
-                if "profiles" in fp and fp.endswith("_profile.md"):
-                    stem = Path(fp).stem
-                    if stem.endswith("_profile"):
-                        pname = stem[:-len("_profile")]
-                    else:
-                        pname = stem
-                    profile_signals.append((i, pname))
-                    break
+        pname = _profile_signal(event)
+        if pname:
+            profile_signals.append((i, pname))
 
     if not profile_signals:
         return []
@@ -184,7 +336,7 @@ def find_profile_boundaries(events: List[dict]) -> List[Tuple[str, int]]:
             continue
         merged.append((idx, pname))
 
-    # Step 2b: 相近位置（≤10 事件）的批量 Read 去重
+    # Step 2b: 相近位置（≤10 事件）的批量 profile_notice 去重
     deduped = []
     j = 0
     while j < len(merged):
@@ -193,7 +345,7 @@ def find_profile_boundaries(events: List[dict]) -> List[Tuple[str, int]]:
             k += 1
         group = merged[j:k]
         if len(group) > 2 and group[0][0] < 30 and k < len(merged):
-            # preamble 批量 Read：保留与下一个信号同名的
+            # 批量 profile_notice：保留与下一个信号同名的
             next_name = merged[k][1]
             for idx, pname in group:
                 if pname == next_name:
@@ -203,7 +355,7 @@ def find_profile_boundaries(events: List[dict]) -> List[Tuple[str, int]]:
             deduped.append(group[-1])
         j = k
 
-    # Step 3: 从每个 Read 向前找最近的 user message
+    # Step 3: 从每个 profile 信号向前找最近的 user message
     # 跳过 ≤4 字的追问回复（"没有""好的"等）
     _SKIP_REPLIES = {"没有", "好", "好的", "是的", "可以", "是", "不要", "不", "不用", "需要", "对"}
     boundaries = []
@@ -223,8 +375,8 @@ def find_profile_boundaries(events: List[dict]) -> List[Tuple[str, int]]:
 
 def build_turns(events: List[dict]) -> List[dict]:
     """
-    从原始事件列表构建交互轮次。每条 user 消息与上一条 assistant 消息配成一轮。
-    首轮 assistant_context 为空字符串。
+    从原始事件列表构建交互轮次。每条 user 消息与上一段 assistant/tool 上下文配成一轮。
+    输出字段保持不变；assistant_context 内部按 agent-profile 历史处理保留 tool_call 摘要。
     """
     raw_messages = []
     for event in events:
@@ -233,35 +385,61 @@ def build_turns(events: List[dict]) -> List[dict]:
             role = "user"
         elif is_assistant_text_message(event):
             role = "assistant"
+        elif is_tool_call_message(event):
+            role = "tool_call"
         else:
             continue
-        content = extract_text_content(event)
+        content = _tool_call_context(event) if role == "tool_call" else extract_text_content(event)
         if not content.strip():
             continue
         raw_messages.append({"role": role, "content": content})
 
     turns = []
-    last_assistant = ""
+    assistant_context_parts = []
     turn_seq = 0
     for msg in raw_messages:
-        if msg["role"] == "assistant":
-            last_assistant = msg["content"]
-        elif msg["role"] == "user":
+        if msg["role"] in {"assistant", "tool_call"}:
+            assistant_context_parts.append(msg["content"])
+            continue
+
+        if msg["role"] == "user":
             turn_seq += 1
             turns.append({
                 "turn_id": f"T{turn_seq:03d}",
                 "dialogue_acts": [],
                 "user_message": msg["content"],
-                "assistant_context": last_assistant,
+                "assistant_context": "\n\n".join(assistant_context_parts).strip(),
                 "previous_turns_summary": [],
             })
+            assistant_context_parts = []
     return turns
 
 
-def parse_jsonl(file_path: str) -> List[dict]:
-    """解析一个 JSONL 文件，返回事件列表。"""
+def _events_from_json_value(value: Any) -> List[dict]:
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    if isinstance(value, dict):
+        for key in ("messages", "events", "chat_messages", "data"):
+            nested = value.get(key)
+            if isinstance(nested, list):
+                return [item for item in nested if isinstance(item, dict)]
+        return [value]
+    return []
+
+
+def parse_conversation_file(file_path: str) -> List[dict]:
+    """解析 agent-profile 导出的 JSONL/JSON 文件，返回消息事件列表。"""
+    path = Path(file_path)
+    if path.suffix.lower() == ".json":
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return _events_from_json_value(json.load(f))
+        except json.JSONDecodeError:
+            print(f"  警告: {file_path} 不是合法 JSON，已跳过", file=sys.stderr)
+            return []
+
     events = []
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
@@ -294,10 +472,10 @@ def run_conversion(
     min_turns: int = 2,
 ) -> str:
     """
-    将 JSONL 原始对话转换为 dialogues/*.json。
+    将 agent-profile 原始对话转换为 dialogues/*.json。
 
     参数:
-        input_dir: JSONL 文件所在目录（默认: ../原始对话/）
+        input_dir: agent-profile JSONL/JSON 文件所在目录（默认: ../原始对话/）
         output_dir: 输出目录（默认: code/dialogues/）
         user_id: 用户标识
         session_prefix: session_id 前缀
@@ -315,28 +493,30 @@ def run_conversion(
         return ""
 
     if input_path.is_file():
-        jsonl_files = [input_path]
+        conversation_files = [input_path]
     elif input_path.is_dir():
-        jsonl_files = sorted(input_path.glob("*.jsonl"))
-        if not jsonl_files:
-            print(f"错误: 目录 {input_path} 中没有找到 .jsonl 文件", file=sys.stderr)
+        conversation_files = sorted([
+            *input_path.glob("*.jsonl"),
+            *input_path.glob("*.json"),
+        ])
+        if not conversation_files:
+            print(f"错误: 目录 {input_path} 中没有找到 .jsonl/.json 文件", file=sys.stderr)
             return ""
     else:
         print(f"错误: 输入路径 {input_path} 不存在", file=sys.stderr)
         return ""
 
-    jsonl_files = [f for f in jsonl_files
-                   if not any(p in str(f.parent) for p in ["subagents", "workflows"])]
+    conversation_files = [f for f in conversation_files
+                          if not any(p in str(f.parent) for p in ["subagents", "workflows"])]
 
-    print(f"找到 {len(jsonl_files)} 个 JSONL 文件")
+    print(f"找到 {len(conversation_files)} 个 agent-profile 对话文件")
     print(f"用户标识: {user_id}")
 
     sessions = []
-    session_counter = 0
     skipped = 0
 
-    for jsonl_file in jsonl_files:
-        events = parse_jsonl(str(jsonl_file))
+    for conversation_file in conversation_files:
+        events = parse_conversation_file(str(conversation_file))
         if not events:
             skipped += 1
             continue
@@ -344,13 +524,12 @@ def run_conversion(
         boundaries = find_profile_boundaries(events)
 
         if boundaries:
-            print(f"\n处理: {jsonl_file.name} (检测到 {len(boundaries)} 个 Profile 切换)")
+            print(f"\n处理: {conversation_file.name} (检测到 {len(boundaries)} 个 Profile 切换)")
             print(f"  总事件数: {len(events)}")
 
             for idx, (pname, start) in enumerate(boundaries):
                 end = boundaries[idx + 1][1] if idx + 1 < len(boundaries) else len(events)
-                session_counter += 1
-                session_id = f"{session_prefix}{session_counter:03d}"
+                session_id = stable_source_session_id(conversation_file, events, idx)
                 session = process_session(session_id, events[start:end])
                 if session:
                     session["profile_used"] = pname
@@ -360,11 +539,9 @@ def run_conversion(
                 else:
                     print(f"  [{session_id}] {pname}: 跳过（无有效消息）")
                     skipped += 1
-                    session_counter -= 1
         else:
-            session_counter += 1
-            session_id = f"{session_prefix}{session_counter:03d}"
-            print(f"\n处理: {jsonl_file.name} → {session_id}")
+            session_id = stable_source_session_id(conversation_file, events)
+            print(f"\n处理: {conversation_file.name} → {session_id}")
             print(f"  事件数: {len(events)}")
             session = process_session(session_id, events)
             if session:
@@ -375,7 +552,6 @@ def run_conversion(
             else:
                 print(f"  跳过（无有效消息）")
                 skipped += 1
-                session_counter -= 1
 
     sessions = [s for s in sessions if len(s["turns"]) >= min_turns]
     if not sessions:
@@ -411,7 +587,7 @@ def run_conversion(
 
     print(f"\n{'='*50}")
     print(f"转换完成!")
-    print(f"  输入文件: {len(jsonl_files)} 个")
+    print(f"  输入文件: {len(conversation_files)} 个")
     print(f"  有效会话: {total_sessions} 个")
     for profile_name in sorted(profile_groups):
         print(f"    - {profile_name}_dialogues.json")
@@ -421,10 +597,10 @@ def run_conversion(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="将 Claude JSONL 会话记录转换为 turn 格式的对话文件"
+        description="将 agent-profile 原始会话记录转换为 turn 格式的对话文件"
     )
     parser.add_argument("input", nargs="?", default=None,
-                        help="JSONL 文件路径或目录（默认: ../原始对话/）")
+                        help="agent-profile JSONL/JSON 文件路径或目录（默认: ../原始对话/）")
     parser.add_argument("--user-id", "-u", default=None,
                         help="用户标识（默认: default）")
     parser.add_argument("--output", "-o", default=None,

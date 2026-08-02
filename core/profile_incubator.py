@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Dict, List
 
 from .llm_client import LLMClient
+from .prompt_common import COMMON_PROMPT_CONSTRAINTS
 from models.dialogue import Session
 from models.profile import CandidateRule, DraftProfile, EvidenceTurn
 
@@ -22,8 +23,8 @@ DELIVERABLE_KEYWORDS = (
     "通知", "总结", "同步", "跟进", "纪要", "报告", "文档", "清单", "计划",
 )
 
-SUB_PROFILE_INFERENCE_PROMPT = """
-你是一个 Profile 子场景归因器。系统已经识别出若干会话相对父 Profile 存在异常偏离，
+SUB_PROFILE_INFERENCE_PROMPT = COMMON_PROMPT_CONSTRAINTS + """
+你是一个 Profile 子场景归因模块。系统已经识别出若干会话相对父 Profile 存在异常偏离，
 但尚不知道偏离成了什么新业务场景。请根据每个异常会话中截取的关键用户轮次，
 判断是否存在稳定、可复用的子 Profile 场景。
 
@@ -32,17 +33,18 @@ SUB_PROFILE_INFERENCE_PROMPT = """
 2. 不要因为单个会话特殊、或只是普通细化要求，就创建子 Profile。
 3. 子 Profile 必须是父 Profile 下的业务子场景，不是普通规则或格式偏好。
 4. 不要编造证据，只能使用输入中出现的 session_id。
-5. 输出必须是 JSON，不要 Markdown，不要解释。
+5. 只能根据输入会话的关键轮次判断，不要根据领域常识补充场景名称、触发条件或规则。
+6. 输出必须是 JSON，不要 Markdown，不要解释。
 
 【输出格式】
 {
   "sub_profile_candidates": [
     {
       "should_create": true,
-      "sub_profile_name": "会议后续邮件",
-      "trigger_condition": "用户在会议纪要整理后，需要基于会议结论生成对外跟进邮件或项目同步邮件",
-      "applicable_scenario": "将会议结论、行动项、责任人和截止时间整理成可发送邮件。",
-      "evidence_sessions": ["S001", "S004", "S009"]
+      "sub_profile_name": "输入证据支持的具体子场景",
+      "trigger_condition": "输入证据明确支持的触发条件",
+      "applicable_scenario": "输入证据明确支持的适用场景",
+      "evidence_sessions": ["输入中真实存在的 Session ID"]
     }
   ]
 }
@@ -234,11 +236,20 @@ def _evidence_for_candidate(candidate: dict, sessions_by_id: Dict[str, Session])
         if not session or not session.turns:
             continue
         turn = session.turns[-1]
+        segment = (turn.segments or [])[-1] if turn.segments else None
+        segment_text = str(segment.get("text", "") or "") if isinstance(segment, dict) else ""
+        segment_id = (
+            str(segment.get("segment_id") or "")
+            if isinstance(segment, dict) else ""
+        )
+        if not segment_id and segment is not None:
+            segment_id = f"{session.session_id}:{turn.turn_id}:{len(turn.segments) - 1}"
         evidence.append(EvidenceTurn(
             session_id=session.session_id,
             turn_id=turn.turn_id,
+            segment_id=segment_id,
             dialogue_act="+".join(turn.dialogue_acts or []),
-            user_message=turn.user_message or "",
+            user_message=segment_text or turn.user_message or "",
         ))
     return evidence
 

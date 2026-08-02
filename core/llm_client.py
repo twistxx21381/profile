@@ -4,7 +4,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
 
 import yaml
 from openai import OpenAI
@@ -16,6 +16,7 @@ class LLMClient:
     """统一的LLM调用客户端，从配置文件读取参数，所有模块共享此实例"""
 
     _instance: Optional["LLMClient"] = None
+    _instances: Dict[str, "LLMClient"] = {}
 
     def __init__(self, config_path: str = None):
         if config_path is None:
@@ -45,11 +46,16 @@ class LLMClient:
         self.default_model = llm_cfg.get("default_model", "qwen-max")
         self.max_retries = llm_cfg.get("max_retries", 3)
         self.retry_delay = llm_cfg.get("retry_delay", 2)
+        self.json_retries = max(1, int(llm_cfg.get("json_retries", 2)))
 
     @classmethod
     def get_instance(cls, config_path: str = None) -> "LLMClient":
-        if cls._instance is None:
-            cls._instance = cls(config_path)
+        if config_path is None:
+            config_path = str(Path(__file__).parent.parent / "config" / "settings.yaml")
+        key = str(Path(config_path).expanduser().resolve())
+        if key not in cls._instances:
+            cls._instances[key] = cls(key)
+        cls._instance = cls._instances[key]
         return cls._instance
 
     def get_profiles(self) -> list:
@@ -100,13 +106,29 @@ class LLMClient:
         temperature: float = 0.1,
     ) -> dict:
         """调用LLM并解析JSON响应，失败时返回空dict"""
-        raw = self.chat(system_prompt, user_prompt, model, temperature)
-        if not raw:
-            return {}
-        try:
-            raw = re.sub(r"```json\s*", "", raw)
-            raw = re.sub(r"```\s*", "", raw)
-            return json.loads(raw.strip())
-        except json.JSONDecodeError as e:
-            logger.error(f"JSON解析失败: {e}，原始文本: {raw[:200]}...")
-            return {}
+        current_prompt = user_prompt
+        for attempt in range(self.json_retries):
+            raw = self.chat(system_prompt, current_prompt, model, temperature)
+            if not raw:
+                continue
+            cleaned = re.sub(r"```(?:json)?\s*", "", raw, flags=re.IGNORECASE)
+            cleaned = re.sub(r"```\s*", "", cleaned).strip()
+            try:
+                parsed = json.loads(cleaned)
+                if isinstance(parsed, dict):
+                    return parsed
+                logger.warning("LLM JSON 顶层不是对象: %s", type(parsed).__name__)
+            except json.JSONDecodeError as error:
+                logger.warning(
+                    "LLM JSON 解析失败（尝试 %s/%s）: %s",
+                    attempt + 1,
+                    self.json_retries,
+                    error,
+                )
+                current_prompt = (
+                    f"{user_prompt}\n\n"
+                    "上一次响应无法解析为 JSON。请只返回合法 JSON 对象，"
+                    "不要输出 Markdown、解释文字或代码围栏。"
+                )
+        logger.error("LLM JSON 在 %s 次尝试后仍无法解析", self.json_retries)
+        return {}

@@ -19,25 +19,30 @@ import logging
 from typing import Dict, List, Optional
 
 from .llm_client import LLMClient
-from models.dialogue import Session, DialogueTurn
+from .prompt_common import COMMON_PROMPT_CONSTRAINTS
+from models.dialogue import Session
 
 logger = logging.getLogger("MemoryExtractor")
 
 # ── 信息抽取 prompt ──────────────────────────────────────────
 
-MEMORY_EXTRACT_SYSTEM_PROMPT = (
-    "你是一个用户记忆管理专家。你的任务是从用户的补充信息中提取出"
+MEMORY_EXTRACT_SYSTEM_PROMPT = COMMON_PROMPT_CONSTRAINTS + (
+    "你是一个用户记忆管理模块。你的任务是从用户的补充信息中提取出"
     "「值得持久化的稳定事实」。\n\n"
     "【什么值得存】\n"
     "- 工号、姓名、部门等身份信息\n"
     "- 习惯使用的项目名称、产品名称、团队名称\n"
-    "- 常见数据源偏好（如「R 语言数据通常从 ERP 拉取」）\n"
+    "- 经用户明确说明、且在同一 Profile 场景中可能复用的数据来源或工具偏好\n"
     "- 常用的协作对象或角色\n"
     "- 业务场景中默认应该携带的上下文\n\n"
     "【什么不值得存】\n"
     "- 仅本次对话相关的一次性事实（如「这周要出差」）\n"
     "- 情绪化表达\n"
     "- 确认性回应（「好的」「是的」「收到了」）\n\n"
+    "【处理边界】\n"
+    "- 逐个 Segment 判断，不跨 Segment 合并事实。\n"
+    "- 当前任务中的临时实体、日期、数量和一次性安排不能直接作为长期记忆。\n"
+    "- 不要推断输入中没有明确表达的身份、关系或偏好。\n\n"
     "请返回 JSON 格式：\n"
     "{\n"
     '  "memory_candidates": [\n'
@@ -45,7 +50,7 @@ MEMORY_EXTRACT_SYSTEM_PROMPT = (
     '      "category": "personal_info | project_info | data_source | collaboration | other",\n'
     '      "fact": "具体的事实描述",\n'
     '      "rationale": "为什么值得持久化",\n'
-    '      "confidence": "high | medium | low"\n'
+    '      "segment_id": "S001:T002:0"\n'
     "    }\n"
     "  ]\n"
     "}\n"
@@ -53,34 +58,48 @@ MEMORY_EXTRACT_SYSTEM_PROMPT = (
 )
 
 
-def extract_from_provide_info_turns(
+def extract_from_provide_info_segments(
     profile_name: str,
-    turns: List[DialogueTurn],
+    sessions: List[Session],
     llm: LLMClient,
 ) -> List[dict]:
-    """
-    从 PROVIDE_INFO 轮次中提取 Memory 候选信息。
-    返回 [{"category", "fact", "rationale", "confidence"}, ...]
-    """
-    if not turns:
+    """从 PROVIDE_INFO Segment 中提取 Memory 候选。"""
+    if not sessions:
         return []
 
-    # 提取 PROVIDE_INFO 轮次
-    info_turns = [t for t in turns if "PROVIDE_INFO" in t.dialogue_acts]
-    if not info_turns:
+    segments = []
+    for session in sessions:
+        for turn in session.turns:
+            for index, segment in enumerate(turn.segments or []):
+                if not isinstance(segment, dict):
+                    continue
+                acts = set(segment.get("acts") or [])
+                text = str(segment.get("text", "") or "").strip()
+                if "PROVIDE_INFO" not in acts or not text:
+                    continue
+                segments.append({
+                    "segment_id": str(
+                        segment.get("segment_id")
+                        or f"{session.session_id}:{turn.turn_id}:{index}"
+                    ),
+                    "session_id": session.session_id,
+                    "turn_id": turn.turn_id,
+                    "text": text,
+                })
+
+    if not segments:
         return []
 
-    # 构造 LLM 输入
-    turns_text = []
-    for t in info_turns:
-        turns_text.append(
-            f"[{t.turn_id}] 用户补充: {t.user_message}"
-        )
-
+    segment_text = "\n".join(
+        f"[{item['segment_id']}] Session={item['session_id']} "
+        f"Turn={item['turn_id']} 用户补充: {item['text']}"
+        for item in segments
+    )
     user_prompt = (
         f"Profile: {profile_name}\n"
-        f"用户在以下轮次中补充了信息，请判断哪些值得持久化到 Memory：\n\n"
-        + "\n".join(turns_text)
+        "请逐个 Segment 判断哪些信息值得持久化到 Memory。"
+        "每个候选必须返回对应的 segment_id，不得跨 Segment 编造信息：\n\n"
+        + segment_text
     )
 
     model = llm.get_pipeline_model("feature_extractor")
@@ -91,7 +110,25 @@ def extract_from_provide_info_turns(
             model=model,
             temperature=0.2,
         )
-        return raw.get("memory_candidates", [])
+        candidates = raw.get("memory_candidates", [])
+        if not isinstance(candidates, list):
+            return []
+        valid_ids = {item["segment_id"] for item in segments}
+        result = []
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            segment_id = str(candidate.get("segment_id", "") or "").strip()
+            fact = str(candidate.get("fact", "") or "").strip()
+            if segment_id not in valid_ids or not fact:
+                continue
+            result.append({
+                "category": str(candidate.get("category", "other") or "other"),
+                "fact": fact,
+                "rationale": str(candidate.get("rationale", "") or ""),
+                "segment_id": segment_id,
+            })
+        return result
     except Exception as e:
         logger.warning(f"Memory 提取失败 (profile={profile_name}): {e}")
         return []
@@ -105,7 +142,7 @@ def run_memory_extraction(
     """
     Memory 提取阶段入口。
 
-    对每个 Profile 的 PROVIDE_INFO 轮次提取候选信息。
+    对每个 Profile 的 PROVIDE_INFO Segment 提取候选信息。
 
     返回: {profile: [memory_candidate, ...], ...}
     """
@@ -116,11 +153,7 @@ def run_memory_extraction(
 
     results = {}
     for profile, sessions in profile_groups.items():
-        all_turns = []
-        for s in sessions:
-            all_turns.extend(s.turns)
-
-        candidates = extract_from_provide_info_turns(profile, all_turns, llm)
+        candidates = extract_from_provide_info_segments(profile, sessions, llm)
         results[profile] = candidates
         logger.info(f"  Profile [{profile}]: 提取到 {len(candidates)} 个 Memory 候选")
 

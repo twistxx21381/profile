@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import List, Dict, Optional
 
 
@@ -7,6 +8,10 @@ class FeatureItem:
     """单条行为特征"""
     description: str
     evidence: str
+    segment_id: str = ""
+    session_id: str = ""
+    turn_id: str = ""
+    source_sessions: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -93,11 +98,13 @@ class EvidenceTurn:
     turn_id: str
     dialogue_act: str       # "INITIATE" / "REFINE" / "INITIATE+REFINE"
     user_message: str
+    segment_id: str = ""
 
     def to_dict(self) -> dict:
         return {
             "session_id": self.session_id,
             "turn_id": self.turn_id,
+            "segment_id": self.segment_id,
             "dialogue_act": self.dialogue_act,
             "user_message": self.user_message,
         }
@@ -115,6 +122,9 @@ class CandidateRule:
     sub_profile_name: str = ""          # 建议创建的子 Profile 名称
     sub_profile_condition: str = ""     # 触发子Profile的条件描述
     memory_field: str = ""              # 场景记忆 YAML 键名（scene_memory 维度专用）
+    skill_key: str = ""                  # 技能依赖候选对应的 Skill key
+    write_status: str = "new"            # new | conflict；重复规则不会进入候选
+    conflict_with: List[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         d = {
@@ -132,6 +142,12 @@ class CandidateRule:
             d["sub_profile_condition"] = self.sub_profile_condition
         if self.memory_field:
             d["memory_field"] = self.memory_field
+        if self.skill_key:
+            d["skill_key"] = self.skill_key
+        if self.write_status != "new":
+            d["write_status"] = self.write_status
+        if self.conflict_with:
+            d["conflict_with"] = self.conflict_with
         return d
 
 
@@ -172,3 +188,44 @@ class NotificationData:
             lines.append(f"{opt.id}. {opt.profile}时 {opt.description} ({opt.evidence})")
         lines.append(self.closing)
         return "\n".join(lines)
+
+
+@dataclass
+class TrackedFeature:
+    """跨 Session 持久化的特征注册项。"""
+    feature_id: str
+    description: str
+    source_type: str = ""
+    source_sessions: List[str] = field(default_factory=list)
+    occurrence_count: int = 0
+    first_seen: str = ""
+    last_seen: str = ""
+    mapped_dimension: str = ""
+    cross_session_confirmed: bool = False
+
+    def to_dict(self) -> dict:
+        return {
+            "feature_id": self.feature_id,
+            "description": self.description,
+            "source_type": self.source_type,
+            "source_sessions": self.source_sessions,
+            "occurrence_count": self.occurrence_count,
+            "first_seen": self.first_seen,
+            "last_seen": self.last_seen,
+            "mapped_dimension": self.mapped_dimension,
+            "cross_session_confirmed": self.cross_session_confirmed,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "TrackedFeature":
+        return cls(
+            feature_id=data.get("feature_id", ""),
+            description=data.get("description", ""),
+            source_type=data.get("source_type", ""),
+            source_sessions=data.get("source_sessions", []),
+            occurrence_count=data.get("occurrence_count", 0),
+            first_seen=data.get("first_seen", ""),
+            last_seen=data.get("last_seen", ""),
+            mapped_dimension=data.get("mapped_dimension", ""),
+            cross_session_confirmed=data.get("cross_session_confirmed", False),
+        )

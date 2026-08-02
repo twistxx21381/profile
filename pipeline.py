@@ -245,7 +245,11 @@ def run_pipeline(
     # 维度映射并生成 scene_memory 候选。
     active_profiles = [
         dp for dp in draft_profiles
-        if not dp.raw_features.is_empty() or memory_candidates.get(dp.profile, [])
+        if (
+            not dp.raw_features.is_empty()
+            or memory_candidates.get(dp.profile, [])
+            or any(session.skill_used for session in profile_groups.get(dp.profile, []))
+        )
     ]
     if not active_profiles:
         logger.info(f"用户 [{user_id}] Profile [{profile_name}] 未提取到有效特征或 Memory，流水线终止")

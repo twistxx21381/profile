@@ -13,6 +13,8 @@ from models.profile import ProfileDimensions
 
 logger = logging.getLogger("ProfileManager")
 
+PROFILE_DIMENSION_RULE_LIMIT = 15
+
 # Markdown 中文字段名 → 维度字段名 映射（与 ProfileDimensions.to_markdown 保持一致）
 _MD_FIELD_MAP = {
     "适用场景": "applicable_scenario",
@@ -36,9 +38,27 @@ def _profile_dir(llm: LLMClient) -> str:
 
 
 def _profile_filename(user_id: str, profile: str, profile_name: str) -> str:
-    safe_user_id = re.sub(r'[\\/:*?"<>|]', "_", user_id)
-    safe_name = re.sub(r'[\\/:*?"<>|]', "_", profile_name)
-    return f"{safe_user_id}_{profile}_{safe_name}"
+    def safe_component(value: str) -> str:
+        value = str(value or "").strip()
+        value = re.sub(r"[^\w.-]+", "_", value, flags=re.UNICODE)
+        value = value.replace("..", "_").strip("._")
+        return value or "unknown"
+
+    safe_user_id = safe_component(user_id)
+    safe_profile = safe_component(profile)
+    safe_name = safe_component(profile_name)
+    return f"{safe_user_id}_{safe_profile}_{safe_name}"
+
+
+def _dimension_rule_count(value: str) -> int:
+    if not value or not value.strip():
+        return 0
+    rules = []
+    for line in value.splitlines():
+        line = re.sub(r"^\s*[-*]\s*", "", line).strip()
+        if line:
+            rules.append(line)
+    return len(rules) or 1
 
 
 def _parse_markdown(content: str) -> dict:
@@ -149,6 +169,7 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
     updated_profiles = set()
     created_sub_profiles = []
     updated_memories = set()
+    governance_skipped = []
 
     applied_indices = set()
     for idx in selected_indices:
@@ -207,9 +228,17 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
             dims = load_profile(user_id, profile, profile_name, llm)
             for dimension, new_value in proposed_updates.items():
                 existing = getattr(dims, dimension, "")
+                if existing and new_value in existing:
+                    continue
+                if _dimension_rule_count(existing) >= PROFILE_DIMENSION_RULE_LIMIT:
+                    applied_indices.discard(idx)
+                    governance_skipped.append(
+                        f"{profile_name}/{dimension}: {new_value}"
+                    )
+                    continue
                 if not existing:
                     setattr(dims, dimension, new_value)
-                elif new_value not in existing:
+                else:
                     setattr(dims, dimension, f"{existing}\n{new_value}")
             save_profile(user_id, profile, profile_name, dims, llm)
             updated_profiles.add(profile_name)
@@ -222,6 +251,11 @@ def apply_user_reply(user_id: str, user_reply: str, llm: LLMClient = None) -> st
         parts.append(f"已创建子场景: {', '.join(created_sub_profiles)}")
     if updated_memories:
         parts.append(f"已更新 {', '.join(updated_memories)} 的场景记忆")
+    if governance_skipped:
+        parts.append(
+            f"因维度规则已达到 {PROFILE_DIMENSION_RULE_LIMIT} 条上限，跳过 "
+            f"{len(governance_skipped)} 条"
+        )
     if not parts:
         return "回复的序号无效哦，请重新核对。"
 
